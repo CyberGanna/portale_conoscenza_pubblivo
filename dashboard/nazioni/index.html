@@ -43,6 +43,18 @@ button{cursor:pointer;border:0;background:none}
 #exbar .btn{white-space:nowrap;padding:9px 12px}
 .btn.on{background:var(--ink);color:#0a0c12;border-color:var(--ink)}
 .c.known{fill:#1d5a4a} .c.rip{fill:#6b2236}
+/* mari e oceani: invisibili nel tema Nazioni, toccabili nel tema Mari */
+.s{fill:transparent;stroke:none;pointer-events:none;vector-effect:non-scaling-stroke;stroke-linejoin:round;transition:fill .25s}
+.m.ms{display:none}
+html.tm-mari .s{fill:#0e1c33;stroke:rgba(120,165,230,.28);stroke-width:.7px;pointer-events:auto}
+html.tm-mari .c{pointer-events:none;fill:#161c29;stroke:#262e40}
+html.tm-mari .m:not(.ms){display:none} html.tm-mari .m.ms{display:block}
+@media (hover:hover){ html.tm-mari body.explore .s:hover,html.tm-mari body.dove .s:hover{fill:#17294a} }
+.s.known{fill:#145247} .s.rip{fill:#5e1d33}
+.s.tg{fill:var(--target);stroke:#fff3c4;stroke-width:1.2px} .s.ok{fill:var(--ok);stroke:#d1fae5;stroke-width:1.2px} .s.ko{fill:var(--ko);stroke:#ffe4e6;stroke-width:1.2px} .s.sel{fill:var(--blue-2);stroke:#dbeafe;stroke-width:1.2px}
+.tema{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.tema button{padding:10px 8px;border-radius:12px;font-size:13.5px;font-weight:500;color:var(--muted)}
+.tema button.on{background:var(--ink);color:#0a0c12;font-weight:600}
 .c.tg{fill:var(--target);stroke:#fff3c4;stroke-width:1.2px}
 .c.ok{fill:var(--ok);stroke:#d1fae5;stroke-width:1.2px}
 .c.ko{fill:var(--ko);stroke:#ffe4e6;stroke-width:1.2px}
@@ -195,8 +207,8 @@ const ISOLE = new Set("IS IE GB MT CY JP PH ID LK MV SG BH TW TL MG MU SC KM CV 
 const CONT_N = { eu:"Europa", as:"Asia", af:"Africa", na:"Nord e Centro America", sa:"Sud America", oc:"Oceania" };
 const CONT_COL = { eu:"#60a5fa", as:"#facc15", af:"#fb923c", na:"#a78bfa", sa:"#34d399", oc:"#22d3ee" };
 /* continente scritto per esteso; per chi sta a cavallo (Russia, Turchia...) li dico tutti e due */
-const contTxt = k => { const c = C[k]; if (!c) return ""; const all = [c.c, ...(ALSO[k] || [])].filter(x => CONT_N[x]); return all.map(x => CONT_N[x]).join(" e "); };
-const contPill = k => `<span class="cont" style="color:${CONT_COL[C[k].c] || "#fff"};border-color:${CONT_COL[C[k].c] || "#fff"}55">🌍 ${esc(contTxt(k))}</span>`;
+const contTxt = k => { const c = C[k]; if (!c) return ""; if (c.mar) return c.t; const all = [c.c, ...(ALSO[k] || [])].filter(x => CONT_N[x]); return all.map(x => CONT_N[x]).join(" e "); };
+const contPill = k => C[k].mar ? `<span class="cont" style="color:#7dd3fc;border-color:#7dd3fc55">🌊 ${esc(C[k].t)}</span>` : `<span class="cont" style="color:${CONT_COL[C[k].c] || "#fff"};border-color:${CONT_COL[C[k].c] || "#fff"}55">🌍 ${esc(contTxt(k))}</span>`;
 const contLegend = () => `<div class="cleg">${Object.entries(CONT_N).map(([k, t]) => `<span><i style="background:${CONT_COL[k]}"></i>${t}</span>`).join("")}</div>`;
 const ALSO = { RU:["as"], TR:["eu"], KZ:["eu"], GE:["eu"], AZ:["eu"], AM:["eu"], EG:["as"] }; // paesi a cavallo di due continenti
 const ALIAS = { US:["usa","america","stati uniti d'america","u.s.a."], GB:["uk","inghilterra","gran bretagna","united kingdom","britain"], NL:["olanda","holland","netherlands"], MM:["birmania","burma"], SZ:["swaziland"],
@@ -205,7 +217,20 @@ const ALIAS = { US:["usa","america","stati uniti d'america","u.s.a."], GB:["uk",
   BA:["bosnia"], TT:["trinidad"], ST:["sao tome"], RU:["federazione russa"], BY:["belarus"], MD:["moldova"], KG:["kirghisia","kyrgyzstan"], PS:["palestine","stato di palestina"], VC:["saint vincent","st vincent"], KN:["saint kitts","st kitts"],
   AG:["antigua"], FM:["micronesia"], GW:["guinea bissau"], PG:["papua"], BH:["bahrain"], RW:["rwanda"], KZ:["kazakhstan","kazakistan"], TJ:["tajikistan"], CV:["cabo verde"], LK:["ceylon"], IR:["persia"], TH:["tailandia"],
   AZ:["azerbaijan"], DJ:["djibouti"], SS:["sud sudan","south sudan"], ZA:["sud africa","repubblica sudafricana"], LC:["st lucia"], SA:["arabia"], MC:["principato di monaco"], CH:["confederazione elvetica"], DE:["deutschland"] };
-let M = null, C = {}, Q = [], NAMEIDX = [];
+let M = null, C = {}, Q = [], QS = new Set(), NAMEIDX = [], NQ = [], MS = [];
+const MARI = () => S.opt.tema === "mari";
+/* nomi accettati quando li scrivi: per i mari va bene anche senza "Mar", "Golfo di"... (es. "Mediterraneo") */
+const SEA_ALIAS = { "m-mare-caraibico":["caraibi","mar dei caraibi","mare dei caraibi","mar caraibico"], "m-oceano-antartico":["oceano australe","antartico"], "m-mar-glaciale-artico":["oceano artico","artico","oceano glaciale artico"],
+  "m-golfo-del-siam":["golfo di thailandia","golfo della thailandia"], "m-canale-della-manica":["manica"], "m-mar-arabico":["mare arabico","mare arabo"], "m-golfo-persico":["golfo arabico"] };
+const seaAlias = (n, k) => [...(SEA_ALIAS[k] || []), n.replace(/^(mar|mare|oceano|golfo|baia|canale|stretto|grande baia)( glaciale)? (di |del |dei |degli |delle |della |dell'|d')?/i, "")];
+function setQ(){
+  Q = MARI() ? MS.map(c => c.k) : NQ; QS = new Set(Q);
+  NAMEIDX = Q.map(k => { const c = C[k]; return { k, a:[...new Set([c.n, c.en, c.en2, ...(c.mar ? seaAlias(c.n, k) : []), ...(ALIAS[k] || [])].filter(Boolean).map(norm))] }; });
+  document.documentElement.classList.toggle("tm-mari", MARI());
+}
+function setTema(t){ S.opt.tema = t; save(); setQ(); home(); }
+const MESSA = () => MARI() ? "L'ho messo nel ripasso" : "L'ho messa nel ripasso";
+const zonaNow = () => MARI() ? "mondo" : S.opt.zona;
 
 /* ============ stato (salvato nel telefono/PC e sincronizzato) ============ */
 const LS = "nazioni-ale";
@@ -253,12 +278,15 @@ const V = { k:1, x:0, y:0 }; let kMin = .5, kMax = 200, anim = null;
 const PATH = {}, MARK = {};
 function draw(){
   const NS = "http://www.w3.org/2000/svg";
-  let h = `<path class="sphere" d="${M.sphere}"/><path class="grat" d="${M.grat}"/>`;
+  let h = `<path class="sphere" d="${M.sphere}"/><path class="grat" d="${M.grat}"/><g id="seas">`;
+  for (const c of MS) h += `<path class="s" data-k="${c.k}" d="${c.d}"/>`;
+  h += `</g>`;
   for (const c of M.c) h += `<path class="c${c.q ? "" : " t"}" data-k="${c.k}" d="${c.d}"/>`;
   h += `<g id="glows"></g><g id="marks">`;
   for (const c of M.c) if (c.q && c.a < 3) h += `<circle class="m" data-k="${c.k}" cx="${c.x}" cy="${c.y}" r="1"/>`;
+  for (const c of MS) if (c.a < 3) h += `<circle class="m ms" data-k="${c.k}" cx="${c.x}" cy="${c.y}" r="1"/>`;
   world.innerHTML = h + `</g>`;
-  world.querySelectorAll(".c").forEach(p => PATH[p.dataset.k] = p);
+  world.querySelectorAll(".c,.s").forEach(p => PATH[p.dataset.k] = p);
   world.querySelectorAll(".m").forEach(p => MARK[p.dataset.k] = p);
 }
 function rect(){ /* parte di schermo libera dai pannelli, dove inquadrare */
@@ -312,7 +340,7 @@ function zoneBox(z){
 }
 function reframe(){
   if (G && G.cur && G.mode === "nome" && !G.done) return goTo(focusView(G.cur));
-  goTo(fitBox(zoneBox(G ? G.zona : (EX ? "mondo" : S.opt.zona)), .95));
+  goTo(fitBox(zoneBox(G ? G.zona : (EX ? "mondo" : zonaNow())), .95));
 }
 /* su telefono (schermo stretto) la zona riempie l'altezza: si trascina di lato invece di vedere un mondo minuscolo */
 function startView(z){ const b = zoneBox(z), R = rect(), v = fitBox(b, .95);
@@ -360,7 +388,7 @@ function hitAt(x, y){
   if (el && el.dataset && el.dataset.k) return el.dataset.k;
   /* vicino a un puntino di un paese piccolo? */
   let best = null, bd = matchMedia("(pointer:coarse)").matches ? 22 : 14;
-  for (const k in MARK){ if (MARK[k].classList.contains("off")) continue; const c = C[k], [sx, sy] = screenOf(c.x, c.y), d = Math.hypot(sx - x, sy - y); if (d < bd){ bd = d; best = k; } }
+  for (const k in MARK){ if (MARK[k].classList.contains("off") || !QS.has(k)) continue; const c = C[k], [sx, sy] = screenOf(c.x, c.y), d = Math.hypot(sx - x, sy - y); if (d < bd){ bd = d; best = k; } }
   return best;
 }
 function hover(e){
@@ -375,25 +403,27 @@ function tap(x, y){
   const k = hitAt(x, y);
   if (G && G.mode === "dove" && !G.wait) return answerDove(k, x, y);
   if (EX) return exPick(k);
-  if (!G && k && C[k] && C[k].q && $("#end").hidden) return explore(k);
+  if (!G && k && QS.has(k) && $("#end").hidden) return explore(k);
 }
 
 /* colori e scritte sulla mappa */
 let LABELS = [];
 function paint(){
-  const zona = G ? G.zona : (EX ? "mondo" : S.opt.zona);
+  const zona = G ? G.zona : (EX ? "mondo" : zonaNow()), mari = MARI();
+  for (const c of MS){ const p = PATH[c.k], rc = !G && !EX && mari ? (S.c[c.k] && S.c[c.k].r ? " rip" : isKnown(c.k) ? " known" : "") : "";
+    p.setAttribute("class", "s" + rc); if (MARK[c.k]) MARK[c.k].setAttribute("class", "m ms" + rc); }
   for (const c of M.c){
     const p = PATH[c.k]; if (!p) continue;
     const off = c.q && zona !== "mondo" && !inZone(c.k, zona) && !(G && G.ripasso);
-    const kc = EX && S.opt.cont && c.q && CONT_N[c.c] ? " k-" + c.c : "";
-    p.setAttribute("class", "c" + (c.q ? "" : " t") + (off ? " off" : "") + kc + (!G && !EX && c.q ? (S.c[c.k] && S.c[c.k].r ? " rip" : isKnown(c.k) ? " known" : "") : ""));
-    if (MARK[c.k]) MARK[c.k].setAttribute("class", "m" + (off ? " off" : "") + kc + (!G && !EX ? (S.c[c.k] && S.c[c.k].r ? " rip" : isKnown(c.k) ? " known" : "") : ""));
+    const kc = EX && S.opt.cont && !mari && c.q && CONT_N[c.c] ? " k-" + c.c : "";
+    p.setAttribute("class", "c" + (c.q ? "" : " t") + (off ? " off" : "") + kc + (!G && !EX && c.q && !mari ? (S.c[c.k] && S.c[c.k].r ? " rip" : isKnown(c.k) ? " known" : "") : ""));
+    if (MARK[c.k]) MARK[c.k].setAttribute("class", "m" + (off ? " off" : "") + kc + (!G && !EX && !mari ? (S.c[c.k] && S.c[c.k].r ? " rip" : isKnown(c.k) ? " known" : "") : ""));
   }
   $("#glows").innerHTML = "";
 }
 function hl(k, cls){
   if (!k) return;
-  const p = PATH[k]; if (p){ p.classList.remove("tg", "ok", "ko", "sel", "known", "rip", "off", ...Object.keys(CONT_N).map(x => "k-" + x)); p.classList.add(cls); p.parentNode.insertBefore(p, $("#glows")); }
+  const p = PATH[k]; if (p){ p.classList.remove("tg", "ok", "ko", "sel", "known", "rip", "off", ...Object.keys(CONT_N).map(x => "k-" + x)); p.classList.add(cls); if (C[k].mar) p.parentNode.appendChild(p); else p.parentNode.insertBefore(p, $("#glows")); }
   if (MARK[k]){ MARK[k].classList.remove("tg", "ok", "ko", "sel", "off", ...Object.keys(CONT_N).map(x => "k-" + x)); MARK[k].classList.add(cls); }
   if (cls === "tg" || cls === "ok") $("#glows").innerHTML = `<path class="glow${cls === "ok" ? " ok" : ""}" d="${C[k].d}"/>`;
 }
@@ -407,23 +437,24 @@ function placeLabels(){
 function showOnly(...ids){ for (const id of ["home", "qbar", "ans", "end", "exbar", "excard"]) $("#" + id).hidden = !ids.includes(id); }
 function home(){
   G = null; EX = null; document.body.className = "home"; showOnly("home"); setLabels([]); paint();
-  const z = S.opt.zona, inz = Q.filter(k => inZone(k, z)), kn = inz.filter(isKnown).length, rip = ripList();
+  const mari = MARI(), z = zonaNow(), inz = Q.filter(k => inZone(k, z)), kn = inz.filter(isKnown).length, rip = ripList();
   const pct = inz.length ? kn / inz.length : 0, R = 25, L = 2 * Math.PI * R;
   $("#home").innerHTML = `
-    <div><h1>Nazioni</h1><p>Impara a riconoscere tutte le nazioni del mondo. Quelle che sbagli finiscono nel ripasso finché non le azzecchi due volte di fila.</p></div>
+    <div><h1>${mari ? "Mari e oceani" : "Nazioni"}</h1><p>${mari ? "Impara oceani, mari, golfi e stretti del mondo." : "Impara a riconoscere tutte le nazioni del mondo."} Quelli che sbagli finiscono nel ripasso finché non li azzecchi due volte di fila.</p></div>
+    <div class="tema"><button class="${mari ? "" : "on"}" onclick="setTema('nazioni')">🗺️ Nazioni</button><button class="${mari ? "on" : ""}" onclick="setTema('mari')">🌊 Mari e oceani</button></div>
     <div class="prog"><div class="ring"><svg viewBox="0 0 58 58"><circle cx="29" cy="29" r="${R}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="5"/><circle cx="29" cy="29" r="${R}" fill="none" stroke="url(#gr)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${L * pct} ${L}" ${pct ? "" : "hidden"}/><defs><linearGradient id="gr"><stop offset="0" stop-color="#2f7bff"/><stop offset="1" stop-color="#34d399"/></linearGradient></defs></svg><b>${Math.round(pct * 100)}%</b></div>
-      <div class="tx">Ne conosci <b>${kn} su ${inz.length}</b><br>${z === "mondo" ? "in tutto il mondo" : z === "isole" ? "tra le nazioni-isola" : "in " + zoneName(z)}${rip.length ? ` · <b style="color:#fda4af">${rip.length}</b> da ripassare` : ""}</div></div>
+      <div class="tx">Ne conosci <b>${kn} su ${inz.length}</b><br>${mari ? "tra oceani, mari e golfi" : z === "mondo" ? "in tutto il mondo" : z === "isole" ? "tra le nazioni-isola" : "in " + zoneName(z)}${rip.length ? ` · <b style="color:#fda4af">${rip.length}</b> da ripassare` : ""}</div></div>
     <div class="modes">
-      <button class="mode" onclick="start('nome')"><span class="ic" style="background:linear-gradient(135deg,#fbbf24,#f97316)">🗺️</span><span><b>Che nazione è?</b><span class="d">Si colora una nazione sulla mappa, tu dici come si chiama</span></span></button>
-      <button class="mode" onclick="start('dove')"><span class="ic" style="background:linear-gradient(135deg,#38bdf8,#6366f1)">📍</span><span><b>Dov'è?</b><span class="d">Ti dico il nome, tu la tocchi sulla mappa</span></span></button>
-      <button class="mode" onclick="start('misto',true)" ${rip.length ? "" : "disabled"}><span class="ic" style="background:linear-gradient(135deg,#fb7185,#e11d48)">🔁</span><span><b>Ripasso</b><span class="d">${rip.length ? "Solo le nazioni che hai sbagliato, nei due modi" : "Vuoto: le nazioni che sbagli arrivano qui"}</span></span>${rip.length ? `<span class="badge">${rip.length}</span>` : ""}</button>
-      <button class="mode" onclick="explore()"><span class="ic" style="background:linear-gradient(135deg,#34d399,#14b8a6)">🔎</span><span><b>Esplora</b><span class="d">Tocca la mappa e scopri nomi e continenti, senza punteggio</span></span></button>
+      <button class="mode" onclick="start('nome')"><span class="ic" style="background:linear-gradient(135deg,#fbbf24,#f97316)">🗺️</span><span><b>${mari ? "Che mare è?" : "Che nazione è?"}</b><span class="d">${mari ? "Si colora un mare o un oceano" : "Si colora una nazione"} sulla mappa, tu dici come si chiama</span></span></button>
+      <button class="mode" onclick="start('dove')"><span class="ic" style="background:linear-gradient(135deg,#38bdf8,#6366f1)">📍</span><span><b>Dov'è?</b><span class="d">Ti dico il nome, tu ${mari ? "lo" : "la"} tocchi sulla mappa</span></span></button>
+      <button class="mode" onclick="start('misto',true)" ${rip.length ? "" : "disabled"}><span class="ic" style="background:linear-gradient(135deg,#fb7185,#e11d48)">🔁</span><span><b>Ripasso</b><span class="d">${rip.length ? "Solo quelli che hai sbagliato, nei due modi" : "Vuoto: quelli che sbagli arrivano qui"}</span></span>${rip.length ? `<span class="badge">${rip.length}</span>` : ""}</button>
+      <button class="mode" onclick="explore()"><span class="ic" style="background:linear-gradient(135deg,#34d399,#14b8a6)">🔎</span><span><b>Esplora</b><span class="d">Tocca la mappa e scopri ${mari ? "i nomi dei mari" : "nomi e continenti"}, senza punteggio</span></span></button>
     </div>
-    <div class="sec"><h3>Zona</h3><div class="chips">${Object.entries(ZONE).map(([k, t]) => `<button class="chip ${(k === "mondo" ? z === "mondo" : z.split("+").includes(k)) ? "on" : ""}" onclick="togZona('${k}')">${t}</button>`).join("")}</div><p class="muted" style="margin-top:8px">Puoi sceglierne più di una insieme.</p></div>
+    ${mari ? "" : `<div class="sec"><h3>Zona</h3><div class="chips">${Object.entries(ZONE).map(([k, t]) => `<button class="chip ${(k === "mondo" ? z === "mondo" : z.split("+").includes(k)) ? "on" : ""}" onclick="togZona('${k}')">${t}</button>`).join("")}</div><p class="muted" style="margin-top:8px">Puoi sceglierne più di una insieme.</p></div>`}
     <div class="sec"><h3>Domande per partita</h3><div class="chips">${[10, 20, 50, 0].map(n => `<button class="chip ${S.opt.n === n ? "on" : ""}" onclick="opt('n',${n})">${n || "Tutte (" + inz.length + ")"}</button>`).join("")}</div></div>
-    <div class="sec"><h3>Come rispondo a "Che nazione è?"</h3><div class="chips"><button class="chip ${S.opt.risp === "scelte" ? "on" : ""}" onclick="opt('risp','scelte')">Scelgo tra 4</button><button class="chip ${S.opt.risp === "scrivo" ? "on" : ""}" onclick="opt('risp','scrivo')">La scrivo io</button></div></div>
+    <div class="sec"><h3>Come rispondo a "${mari ? "Che mare è?" : "Che nazione è?"}"</h3><div class="chips"><button class="chip ${S.opt.risp === "scelte" ? "on" : ""}" onclick="opt('risp','scelte')">Scelgo tra 4</button><button class="chip ${S.opt.risp === "scrivo" ? "on" : ""}" onclick="opt('risp','scrivo')">La scrivo io</button></div></div>
     ${rip.length ? `<div class="sec"><h3>Da ripassare (${rip.length})</h3><div class="riplist">${rip.sort((a, b) => C[a].n.localeCompare(C[b].n, "it")).map(k => `<button onclick="explore('${k}')">${esc(C[k].n)}</button>`).join("")}</div></div>` : ""}
-    <div class="legend"><span><i style="background:#1d5a4a"></i>La conosci</span><span><i style="background:#6b2236"></i>Da ripassare</span><span><i style="background:#1b2233;border:1px solid #3a4560"></i>Mai vista</span></div>
+    <div class="legend"><span><i style="background:#1d5a4a"></i>Lo conosci</span><span><i style="background:#6b2236"></i>Da ripassare</span><span><i style="background:${mari ? "#0e1c33" : "#1b2233"};border:1px solid #3a4560"></i>Mai chiesto</span></div>
     <div class="sync" id="sync"><i></i><span></span></div>`;
   renderSync();
   requestAnimationFrame(() => goTo(fitBox(zoneBox(z), .95), 500));
@@ -433,7 +464,7 @@ function opt(k, v){ S.opt[k] = v; save(); home(); }
 /* ============ partita ============ */
 let G = null;
 function start(mode, ripasso = false){
-  const z = ripasso ? "mondo" : S.opt.zona;
+  const z = ripasso ? "mondo" : zonaNow();
   let pool = ripasso ? ripList() : Q.filter(k => inZone(k, z));
   pool = shuffle(pool.slice());
   /* ordine completamente casuale; quelle uscite nelle ultime partite vanno in fondo, così non escono sempre le stesse */
@@ -455,13 +486,13 @@ function next(){
   const prog = `${G.i + 1} di ${G.list.length}  ·  ✓ ${G.ok}  ✗ ${G.ko}${G.ripasso ? "  ·  Ripasso" : ""}`;
   const pct = G.i / G.list.length * 100;
   if (G.qmode === "nome"){
-    $("#qbar").innerHTML = `<div class="q"><small>${prog}</small><b>Che nazione è quella <em>colorata</em>?</b><div class="bar"><i style="width:${pct}%"></i></div></div>${exitBtn()}`;
+    $("#qbar").innerHTML = `<div class="q"><small>${prog}</small><b>${MARI() ? "Che mare è quello <em>colorato</em>?" : "Che nazione è quella <em>colorata</em>?"}</b><div class="bar"><i style="width:${pct}%"></i></div></div>${exitBtn()}`;
     hl(G.cur, "tg");
     if (S.opt.risp === "scrivo") askType(); else askChoices();
     { const k0 = G.cur; requestAnimationFrame(() => goTo(focusView(k0))); }
   } else {
     $("#qbar").innerHTML = `<div class="q"><small>${prog}</small><b>Dov'è <em>${esc(C[G.cur].n)}</em>?</b><div class="bar"><i style="width:${pct}%"></i></div></div>${exitBtn()}`;
-    $("#ans").innerHTML = `<div class="hint">Trascina e ingrandisci la mappa, poi tocca la nazione.</div><div class="row"><button class="btn grow" onclick="answerDove(null)">Non lo so</button></div>`;
+    $("#ans").innerHTML = `<div class="hint">Trascina e ingrandisci la mappa, poi tocca ${MARI() ? "il mare" : "la nazione"}.</div><div class="row"><button class="btn grow" onclick="answerDove(null)">Non lo so</button></div>`;
     { const z0 = G.zona; requestAnimationFrame(() => goTo(startView(z0))); }
   }
 }
@@ -519,7 +550,7 @@ function answerNome(k){
   setLabels([{ k:G.cur, cls: good ? "ok" : "ko", sub: contTxt(G.cur) }]);
   const said = k && k[0] === "?" ? k.slice(1) : k ? C[k].n : null;
   feedback(good, good ? "Giusto! " + C[G.cur].n : "Era " + C[G.cur].n,
-    good ? (x.r ? "Ancora una giusta e esce dal ripasso" : x.ok === 1 && !G.ripasso ? "Nuova nazione imparata" : "") : (said ? `Hai risposto ${said}. ` : "") + "L'ho messa nel ripasso");
+    good ? (x.r ? "Ancora una giusta e esce dal ripasso" : x.ok === 1 && !G.ripasso ? (MARI() ? "Nuovo mare imparato" : "Nuova nazione imparata") : "") : (said ? `Hai risposto ${said}. ` : "") + MESSA());
 }
 function answerDove(k, sx, sy){
   if (G.wait) return;
@@ -532,8 +563,8 @@ function answerDove(k, sx, sy){
   hl(G.cur, "ok");
   const labs = [{ k:G.cur, cls:"ok", sub: contTxt(G.cur) }];
   let sub;
-  if (!good && k && C[k]){ hl(k, "ko"); labs.push({ k, cls:"ko", sub:"hai toccato · " + contTxt(k) }); sub = `Hai toccato ${C[k].n}, a ${fmtKm(km(C[k].ll, c.ll))}. L'ho messa nel ripasso`; }
-  else if (!good) sub = k === null && sx == null ? "L'ho messa nel ripasso" : "Hai toccato il mare. L'ho messa nel ripasso";
+  if (!good && k && C[k]){ hl(k, "ko"); labs.push({ k, cls:"ko", sub:"hai toccato · " + contTxt(k) }); sub = `Hai toccato ${C[k].n}, a ${fmtKm(km(C[k].ll, c.ll))}. ${MESSA()}`; }
+  else if (!good) sub = k === null && sx == null ? MESSA() : (MARI() ? "Hai toccato la terraferma. L'ho messo nel ripasso" : "Hai toccato il mare. L'ho messa nel ripasso");
   setLabels(labs);
   /* inquadro la risposta giusta (e quella sbagliata, se vicina) */
   let b = c.b.slice();
@@ -567,7 +598,7 @@ function startList(list){ G = { mode:"misto", mix:true, ripasso:true, zona:"mond
 let EX = null;
 function explore(k){
   G = null; EX = { k:null }; document.body.className = "explore"; showOnly("exbar"); paint();
-  $("#exbar").innerHTML = `<div class="q"><b>Esplora</b><small>Tocca una nazione per vedere come si chiama</small>${S.opt.cont ? contLegend() : ""}</div><button class="btn ${S.opt.cont ? "on" : ""}" onclick="togCont()">🌍 Continenti</button>${`<button class="x" onclick="home()" aria-label="Chiudi"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`}`;
+  $("#exbar").innerHTML = `<div class="q"><b>Esplora</b><small>Tocca ${MARI() ? "un mare o un oceano" : "una nazione"} per vedere come si chiama</small>${S.opt.cont && !MARI() ? contLegend() : ""}</div>${MARI() ? "" : `<button class="btn ${S.opt.cont ? "on" : ""}" onclick="togCont()">🌍 Continenti</button>`}${`<button class="x" onclick="home()" aria-label="Chiudi"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`}`;
   setLabels([]);
   if (k) exPick(k, true); else requestAnimationFrame(() => goTo(fitBox(zoneBox("mondo"), .95)));
 }
@@ -575,7 +606,7 @@ function togCont(){ S.opt.cont = !S.opt.cont; save(); const k = EX && EX.k; expl
 function exPick(k, zoom){
   paint(); if (!k || !C[k]){ EX.k = null; $("#excard").hidden = true; setLabels([]); return; }
   const c = C[k]; EX.k = k;
-  if (!c.q){ setLabels([{ k, t:c.n, sub:"territorio, non è nel gioco" }]); $("#excard").hidden = true; return; }
+  if (!QS.has(k)){ setLabels([{ k, t:c.n, sub:"territorio, non è nel gioco" }]); $("#excard").hidden = true; return; }
   hl(k, "sel"); const x = st(k);
   setLabels([{ k, cls:"sel", sub: contTxt(k) }]);
   $("#excard").hidden = false;
@@ -627,14 +658,16 @@ setInterval(() => { if (document.visibilityState === "visible" && !G) syncNow();
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") syncSoon(300); });
 
 /* ============ avvio ============ */
-addEventListener("resize", () => { if (!M) return; if (!G && !EX) goTo(fitBox(zoneBox(S.opt.zona), .95), 0); else apply(); });
+addEventListener("resize", () => { if (!M) return; if (!G && !EX) goTo(fitBox(zoneBox(zonaNow()), .95), 0); else apply(); });
 (async function init(){
   try {
     M = await (await fetch("mappa.json")).json();
+    try { MS = await (await fetch("mari.json")).json(); } catch(e){ MS = []; }
   } catch(e){ document.body.innerHTML = `<p style="padding:30px;color:#fda4af">Non riesco a caricare la mappa. Controlla la connessione e riapri.</p>`; return; }
   for (const c of M.c) C[c.k] = c;
-  Q = M.c.filter(c => c.q).map(c => c.k);
-  NAMEIDX = Q.map(k => { const c = C[k]; return { k, a:[...new Set([c.n, c.en, c.en2, ...(ALIAS[k] || [])].map(norm))] }; });
+  for (const c of MS){ c.mar = true; C[c.k] = c; }
+  NQ = M.c.filter(c => c.q).map(c => c.k);
+  setQ();
   draw();
   kMin = Math.min(innerWidth / M.W, innerHeight / M.H) * .6; kMax = kMin * 400;
   Object.assign(V, fitBox([0, 0, M.W, M.H], .95)); apply();
