@@ -223,7 +223,15 @@ function mark(k, good){
 function setRip(k, on){ const x = { ...st(k), r: on ? 1 : 0, s: 0, t: Date.now() }; S.c[k] = x; save(); syncSoon(); }
 const isKnown = k => { const x = S.c[k]; return x && x.ok > 0 && !x.r; };
 const ripList = () => Q.filter(k => S.c[k] && S.c[k].r);
-const inZone = (k, z) => z === "mondo" || (z === "isole" ? ISOLE.has(k) : C[k].c === z || (ALSO[k] || []).includes(z));
+const inZone1 = (k, z) => z === "mondo" || (z === "isole" ? ISOLE.has(k) : C[k].c === z || (ALSO[k] || []).includes(z));
+/* si possono scegliere più zone insieme: "eu+af+isole" */
+const inZone = (k, z) => String(z).split("+").some(x => inZone1(k, x));
+const zoneName = z => z === "mondo" ? "Tutto il mondo" : String(z).split("+").map(x => ZONE[x]).join(" + ");
+function togZona(k){
+  let a = S.opt.zona === "mondo" ? [] : S.opt.zona.split("+");
+  if (k === "mondo") a = []; else a = a.includes(k) ? a.filter(x => x !== k) : [...a, k];
+  S.opt.zona = a.length ? Object.keys(ZONE).filter(x => a.includes(x)).join("+") : "mondo"; save(); home();
+}
 
 /* ============ util ============ */
 const $ = s => document.querySelector(s);
@@ -295,6 +303,7 @@ function zoomBy(f){ cancelAnimationFrame(anim); const R = rect(); const k = Math
 const ZBOX = {};
 function zoneBox(z){
   if (ZBOX[z]) return ZBOX[z];
+  if (String(z).includes("+")){ const bs = z.split("+").map(zoneBox); return ZBOX[z] = [Math.min(...bs.map(b => b[0])), Math.min(...bs.map(b => b[1])), Math.max(...bs.map(b => b[2])), Math.max(...bs.map(b => b[3]))]; }
   if (z === "mondo" || z === "isole") return ZBOX[z] = [0, 0, M.W, M.H];
   let b = [1e9, 1e9, -1e9, -1e9];
   for (const k of Q) if (C[k].c === z && !(z === "oc" && ["KI", "FJ", "TO", "WS", "TV"].includes(k))){ const q = C[k].b; b = [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[2]), Math.max(b[3], q[3])]; }
@@ -403,14 +412,14 @@ function home(){
   $("#home").innerHTML = `
     <div><h1>Nazioni</h1><p>Impara a riconoscere tutte le nazioni del mondo. Quelle che sbagli finiscono nel ripasso finché non le azzecchi due volte di fila.</p></div>
     <div class="prog"><div class="ring"><svg viewBox="0 0 58 58"><circle cx="29" cy="29" r="${R}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="5"/><circle cx="29" cy="29" r="${R}" fill="none" stroke="url(#gr)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${L * pct} ${L}" ${pct ? "" : "hidden"}/><defs><linearGradient id="gr"><stop offset="0" stop-color="#2f7bff"/><stop offset="1" stop-color="#34d399"/></linearGradient></defs></svg><b>${Math.round(pct * 100)}%</b></div>
-      <div class="tx">Ne conosci <b>${kn} su ${inz.length}</b><br>${z === "mondo" ? "in tutto il mondo" : z === "isole" ? "tra le nazioni-isola" : "in " + ZONE[z]}${rip.length ? ` · <b style="color:#fda4af">${rip.length}</b> da ripassare` : ""}</div></div>
+      <div class="tx">Ne conosci <b>${kn} su ${inz.length}</b><br>${z === "mondo" ? "in tutto il mondo" : z === "isole" ? "tra le nazioni-isola" : "in " + zoneName(z)}${rip.length ? ` · <b style="color:#fda4af">${rip.length}</b> da ripassare` : ""}</div></div>
     <div class="modes">
       <button class="mode" onclick="start('nome')"><span class="ic" style="background:linear-gradient(135deg,#fbbf24,#f97316)">🗺️</span><span><b>Che nazione è?</b><span class="d">Si colora una nazione sulla mappa, tu dici come si chiama</span></span></button>
       <button class="mode" onclick="start('dove')"><span class="ic" style="background:linear-gradient(135deg,#38bdf8,#6366f1)">📍</span><span><b>Dov'è?</b><span class="d">Ti dico il nome, tu la tocchi sulla mappa</span></span></button>
       <button class="mode" onclick="start('misto',true)" ${rip.length ? "" : "disabled"}><span class="ic" style="background:linear-gradient(135deg,#fb7185,#e11d48)">🔁</span><span><b>Ripasso</b><span class="d">${rip.length ? "Solo le nazioni che hai sbagliato, nei due modi" : "Vuoto: le nazioni che sbagli arrivano qui"}</span></span>${rip.length ? `<span class="badge">${rip.length}</span>` : ""}</button>
       <button class="mode" onclick="explore()"><span class="ic" style="background:linear-gradient(135deg,#34d399,#14b8a6)">🔎</span><span><b>Esplora</b><span class="d">Tocca la mappa e scopri nomi e continenti, senza punteggio</span></span></button>
     </div>
-    <div class="sec"><h3>Zona</h3><div class="chips">${Object.entries(ZONE).map(([k, t]) => `<button class="chip ${z === k ? "on" : ""}" onclick="opt('zona','${k}')">${t}</button>`).join("")}</div></div>
+    <div class="sec"><h3>Zona</h3><div class="chips">${Object.entries(ZONE).map(([k, t]) => `<button class="chip ${(k === "mondo" ? z === "mondo" : z.split("+").includes(k)) ? "on" : ""}" onclick="togZona('${k}')">${t}</button>`).join("")}</div><p class="muted" style="margin-top:8px">Puoi sceglierne più di una insieme.</p></div>
     <div class="sec"><h3>Domande per partita</h3><div class="chips">${[10, 20, 50, 0].map(n => `<button class="chip ${S.opt.n === n ? "on" : ""}" onclick="opt('n',${n})">${n || "Tutte (" + inz.length + ")"}</button>`).join("")}</div></div>
     <div class="sec"><h3>Come rispondo a "Che nazione è?"</h3><div class="chips"><button class="chip ${S.opt.risp === "scelte" ? "on" : ""}" onclick="opt('risp','scelte')">Scelgo tra 4</button><button class="chip ${S.opt.risp === "scrivo" ? "on" : ""}" onclick="opt('risp','scrivo')">La scrivo io</button></div></div>
     ${rip.length ? `<div class="sec"><h3>Da ripassare (${rip.length})</h3><div class="riplist">${rip.sort((a, b) => C[a].n.localeCompare(C[b].n, "it")).map(k => `<button onclick="explore('${k}')">${esc(C[k].n)}</button>`).join("")}</div></div>` : ""}
@@ -463,7 +472,7 @@ function quit(){ clearTimeout(G && G.auto); const done = G ? G.ok + G.ko : 0; if
 function askChoices(){
   const c = C[G.cur];
   /* nelle Isole le trappole sono altre nazioni-isola */
-  const cand = G.zona === "isole" ? Q.filter(k => ISOLE.has(k)) : Q;
+  const zq = G.zona === "mondo" ? [] : Q.filter(k => inZone(k, G.zona)), cand = zq.length >= 8 ? zq : Q;
   const near = cand.filter(k => k !== G.cur).map(k => [k, Math.hypot(C[k].x - c.x, C[k].y - c.y)]).sort((a, b) => a[1] - b[1]).slice(0, 7).map(a => a[0]);
   const pick = shuffle(near).slice(0, 2);
   const far = shuffle(cand.filter(k => k !== G.cur && !pick.includes(k) && C[k].c === c.c)); pick.push(far[0] || shuffle(cand.filter(k => k !== G.cur && !pick.includes(k)))[0]);
