@@ -231,6 +231,8 @@ const ALIAS = { US:["usa","america","stati uniti d'america","u.s.a."], GB:["uk",
   AZ:["azerbaijan"], DJ:["djibouti"], SS:["sud sudan","south sudan"], ZA:["sud africa","repubblica sudafricana"], LC:["st lucia"], SA:["arabia"], MC:["principato di monaco"], CH:["confederazione elvetica"], DE:["deutschland"] };
 let M = null, C = {}, Q = [], QS = new Set(), NAMEIDX = [], NQ = [], MS = [];
 const MARI = () => S.opt.tema === "mari";
+/* mari interni di un mare (il Mediterraneo comprende Tirreno, Adriatico...). Attenzione: nei paesi "sub" è la sottoregione, non va usata */
+const subs = k => C[k] && C[k].mar && Array.isArray(C[k].sub) ? C[k].sub : [];
 /* sezione Acqua: cosa (oceani, mari e golfi, fiumi) e, se vuoi, solo l'acqua di una nazione */
 const ACQ = { tutto:"Tutto", oc:"Oceani", mari:"Mari e golfi", fiumi:"Fiumi" };
 const acqCat = k => C[k].ln ? "fiumi" : C[k].t === "Oceano" ? "oc" : "mari";
@@ -419,7 +421,7 @@ addEventListener("scroll", () => { if (scrollX || scrollY) scrollTo(0, 0); }); /
 function hitAt(x, y){
   /* sotto il dito ci possono essere più cose (la fascia tattile di un fiume sopra un mare): se c'è quella chiesta, vale quella */
   const els = document.elementsFromPoint(x, y).filter(e => e.dataset && e.dataset.k);
-  if (G && G.cur && els.some(e => e.dataset.k === G.cur || (C[G.cur].sub || []).includes(e.dataset.k))) return G.cur;
+  if (G && G.cur && els.some(e => e.dataset.k === G.cur || subs(G.cur).includes(e.dataset.k))) return G.cur;
   const el = els[0];
   if (el) return el.dataset.k;
   /* vicino a un puntino di un paese piccolo? */
@@ -462,11 +464,11 @@ function paint(){
 }
 function hl(k, cls, child){
   if (!k) return;
-  if (!child && C[k] && C[k].sub) for (const s of C[k].sub) if (C[s]) hl(s, cls, true);
+  if (!child) for (const s of subs(k)) if (C[s]) hl(s, cls, true);
   const p = PATH[k]; if (p){ p.classList.remove("tg", "ok", "ko", "sel", "known", "rip", "off", ...Object.keys(CONT_N).map(x => "k-" + x)); p.classList.add(cls); if (C[k].mar) p.parentNode.appendChild(p); else p.parentNode.insertBefore(p, $("#rivers"));
     if (RH[k]) RH[k].classList.remove("off"); }
   if (MARK[k]){ MARK[k].classList.remove("tg", "ok", "ko", "sel", "off", ...Object.keys(CONT_N).map(x => "k-" + x)); MARK[k].classList.add(cls); }
-  if (!child && (cls === "tg" || cls === "ok")) $("#glows").innerHTML = `<path class="glow${cls === "ok" ? " ok" : ""}${C[k].ln ? " ln" : ""}" d="${C[k].d}${(C[k].sub || []).map(s => C[s] ? C[s].d : "").join("")}"/>`;
+  if (!child && (cls === "tg" || cls === "ok")) $("#glows").innerHTML = `<path class="glow${cls === "ok" ? " ok" : ""}${C[k].ln ? " ln" : ""}" d="${C[k].d}${subs(k).map(s => C[s] ? C[s].d : "").join("")}"/>`;
 }
 function setLabels(list){ LABELS = list; placeLabels(); }
 function placeLabels(){
@@ -601,7 +603,7 @@ function answerDove(k, sx, sy){
   if (G.wait) return;
   /* tocco vicinissimo al centro di un paese minuscolo: vale come giusto */
   const c = C[G.cur];
-  if (k && c.sub && c.sub.includes(k)) k = G.cur;
+  if (k && subs(G.cur).includes(k)) k = G.cur;
   if (k !== G.cur && sx != null){ const [tx, ty] = screenOf(c.x, c.y); if (Math.hypot(tx - sx, ty - sy) < (matchMedia("(pointer:coarse)").matches ? 24 : 16)) k = G.cur; }
   G.wait = true;
   const good = k === G.cur;
