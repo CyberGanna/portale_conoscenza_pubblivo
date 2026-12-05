@@ -512,12 +512,17 @@ html.no-anim *,html.no-anim *::before,html.no-anim *::after{animation:none !impo
 /* barra di Aris sempre in basso al centro */
 #ab{position:fixed;z-index:50;left:calc(50% + 136px);bottom:16px;transform:translateX(-50%);width:min(330px,calc(100vw - 360px));pointer-events:none}
 #ab>*{pointer-events:auto}
-.ab-row{display:flex;align-items:center;gap:7px;padding:4px 4px 4px 5px;border-radius:999px;background:rgba(14,18,28,.82);border:1px solid rgba(167,139,250,.32);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 8px 30px rgba(0,0,0,.45),0 0 18px rgba(124,92,255,.15);transition:border-color .2s} .ab-row:focus-within{border-color:rgba(167,139,250,.6)}
+/* vetro che lascia vedere lo sfondo (aurora verde), con un bordo che scorre negli stessi colori */
+.ab-row{position:relative;isolation:isolate;display:flex;align-items:center;gap:7px;padding:4px 4px 4px 5px;border-radius:999px;background:linear-gradient(120deg,rgba(16,40,30,.42),rgba(8,22,26,.38) 55%,rgba(14,36,44,.42));backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 10px 30px rgba(0,12,8,.45),0 0 26px rgba(52,211,153,.14)}
+.ab-row::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;padding:1px;background:linear-gradient(var(--abA,90deg),rgba(52,211,153,.75),rgba(34,211,238,.35),rgba(163,230,53,.55),rgba(52,211,153,.75));background-size:220% 100%;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:abFlow 7s linear infinite;opacity:.75;transition:opacity .25s}
+.ab-row::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:radial-gradient(60% 140% at 20% 0%,rgba(74,222,128,.16),transparent 70%),radial-gradient(50% 140% at 85% 100%,rgba(34,211,238,.12),transparent 70%);pointer-events:none}
+.ab-row:focus-within::before{opacity:1} .ab-row:focus-within{box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 10px 30px rgba(0,12,8,.45),0 0 34px rgba(52,211,153,.28)}
+@keyframes abFlow{to{background-position:220% 0}}
 .ab-orb{flex:none;border:0;padding:0;background:none;cursor:pointer;display:grid;place-items:center;width:32px;height:32px} .ab-orb .orb{--s:26px;transition:transform .25s cubic-bezier(.2,.9,.3,1.4)} .ab-orb:hover .orb{transform:scale(1.1)}
 .ab-row input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--ink);font:inherit;font-size:13px;padding:5px 2px}
-.ab-row input::placeholder{color:var(--muted)}
-.ab-go{flex:none;width:28px;height:28px;border-radius:50%;border:0;background:var(--blue);color:#fff;font-size:14px;cursor:pointer;display:grid;place-items:center} .ab-go:disabled{opacity:.45}
-.ab-pop{--pw:min(460px,calc(100vw - 24px));display:none;position:absolute;bottom:calc(100% + 10px);left:50%;margin-left:calc(var(--pw) / -2);width:var(--pw);border-radius:20px;background:rgba(14,18,28,.95);border:1px solid var(--line);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 14px 44px rgba(0,0,0,.5);overflow:hidden;animation:secIn .25s ease both}
+.ab-row input::placeholder{color:rgba(214,240,228,.62)}
+.ab-go{flex:none;width:28px;height:28px;border-radius:50%;border:0;background:linear-gradient(140deg,#4ade80,#10b981 55%,#0891b2);color:#04140d;font-size:14px;font-weight:700;cursor:pointer;display:grid;place-items:center;box-shadow:0 0 14px rgba(52,211,153,.45),inset 0 1px 0 rgba(255,255,255,.35);transition:transform .2s} .ab-go:hover{transform:scale(1.08)} .ab-go:disabled{opacity:.45}
+.ab-pop{--pw:min(460px,calc(100vw - 24px));display:none;position:absolute;bottom:calc(100% + 10px);left:50%;margin-left:calc(var(--pw) / -2);width:var(--pw);border-radius:20px;background:linear-gradient(160deg,rgba(12,30,24,.9),rgba(8,16,22,.92));border:1px solid rgba(52,211,153,.22);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 14px 44px rgba(0,0,0,.5);overflow:hidden;animation:secIn .25s ease both}
 #ab.open .ab-pop{display:block}
 .ab-hd{display:flex;align-items:center;gap:8px;padding:9px 10px 9px 14px;border-bottom:1px solid var(--line);font-size:13px;font-weight:600} .ab-hd>span{flex:1} .ab-hd .orb{flex:none}
 .ab-hd button{border:0;background:rgba(255,255,255,.06);color:var(--muted);border-radius:9px;height:28px;min-width:28px;padding:0 8px;font-size:12px;cursor:pointer} .ab-hd button:hover{color:var(--ink);background:rgba(255,255,255,.12)}
@@ -3948,8 +3953,10 @@ function renderPhone(){
 /* ---------------- avvio ---------------- */
 function renderStatic(){
   const now = new Date();
-  $("#hello").textContent = `${greet()}, ${S.name}`;
-  $("#sub").textContent = `${dateLong(now)} · ${cur === "oggi" ? "Dashboard" : appById(cur).t}`;
+  /* in Dashboard il saluto c'è già, grande, nel benvenuto di Aris: qui solo il titolo, senza ripeterlo */
+  const home = cur === "oggi" && !isPhone();
+  $("#hello").textContent = home ? "Dashboard" : `${greet()}, ${S.name}`;
+  $("#sub").textContent = home ? cap(dateLong(now)) : `${dateLong(now)} · ${cur === "oggi" ? "Dashboard" : appById(cur).t}`;
 }
 function refresh(){
   renderStatic();
@@ -3987,7 +3994,7 @@ document.addEventListener("visibilitychange", () => document.hidden ? Sound.paus
 paintMusic(); paintLang();
 /* aggiornamenti dell'app: su iPhone l'app aperta dall'icona resta in memoria con il codice vecchio.
    Quando torna in primo piano controllo se c'è una versione nuova e, appena è pronta, ricarico da solo. */
-const APP_V = "131";
+const APP_V = "132";
 let swReg = null, bootAt = Date.now();
 if ("serviceWorker" in navigator){
   const hadCtl = !!navigator.serviceWorker.controller;
