@@ -29,7 +29,7 @@ button{cursor:pointer;border:0;background:none}
 #map{position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;background:radial-gradient(ellipse at 50% 40%,#0b1426 0%,#050608 75%)}
 #map.drag{cursor:grabbing}
 #map svg{position:absolute;inset:0;width:100%;height:100%;display:block}
-#sat{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#sat{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;transform-origin:0 0;will-change:transform}
 /* vista satellite: la foto della Terra sotto, i paesi solo come confini */
 html.sat .sphere{fill:transparent;stroke:rgba(255,255,255,.25)} html.sat .grat{stroke:rgba(255,255,255,.06)}
 html.sat .c{fill:rgba(0,0,0,0);stroke:rgba(255,255,255,.55);stroke-width:.7px}
@@ -277,32 +277,43 @@ async function setSat(on){
   if (on && !SAT.base){ try { SAT.base = pixels(await loadImg("satellite.jpg")); } catch(e){ SAT.base = null; } satBase(); }
   satSoon(0);
 }
-/* ridisegno subito in bassa qualità mentre la mappa si muove, poi bene quando si ferma */
-function satSoon(ms = 160){
+/* mentre la mappa si muove NON ricalcolo la foto (è pesante): sposto e ingrandisco quella già disegnata (veloce, la fa la scheda grafica);
+   ogni tanto la rifaccio leggera per riempire i bordi, e la rifaccio bene appena ti fermi */
+function satSoon(ms = 140){
   if (!SAT.on || !SAT.base) return;
-  if (!SAT.raf) SAT.raf = requestAnimationFrame(() => { SAT.raf = 0; satDraw(.4); });
+  const cv = $("#sat"), v0 = SAT.v;
+  if (v0){ const s = V.k / v0.k; cv.style.transform = `matrix(${s},0,0,${s},${V.x - v0.x * s},${V.y - v0.y * s})`; }
+  const now = performance.now();
+  if (!SAT.raf && (!v0 || now - (SAT.lt || 0) > 320)) SAT.raf = requestAnimationFrame(() => { SAT.raf = 0; SAT.lt = performance.now(); satDraw(.5); });
   clearTimeout(SAT.t); SAT.t = setTimeout(() => { satDraw(1); satDetail(); }, ms);
 }
+/* Natural Earth: la latitudine dipende solo dalla riga, la longitudine è x diviso un numero che dipende dalla latitudine.
+   Quindi faccio il calcolo difficile una volta per riga, non per ogni pixel. */
+const neK = phi => { const p2 = phi * phi; return 0.8707 + p2 * (-0.131979 + p2 * (-0.013791 + p2 * p2 * p2 * (0.003971 - 0.001529 * p2))); };
 function satDraw(q){
   const cv = $("#sat"), W = innerWidth, H = innerHeight, r = SAT_R() * q;
   const cw = Math.max(1, Math.round(W * r)), ch = Math.max(1, Math.round(H * r));
   if (cv.width !== cw || cv.height !== ch){ cv.width = cw; cv.height = ch; }
-  const ctx = cv.getContext("2d"), out = ctx.createImageData(cw, ch), o = out.data, B = SAT.base, D = SAT.det && SAT.det.k === V.k.toFixed(4) + "" ? SAT.det : (SAT.det && SAT.det.ok ? SAT.det : null);
-  const toW = 1 / (V.k * r);
+  const ctx = cv.getContext("2d"), out = ctx.createImageData(cw, ch), o = out.data, B = SAT.base, D = SAT.det && SAT.det.ok ? SAT.det : null;
+  const R2D = 57.29577951308232, bw = B.w / 360, bh = B.h / 180, bd = B.d;
   for (let j = 0; j < ch; j++){
     const Y = (j / r - V.y) / V.k, py = (PJ.ty - Y) / PJ.s;
     if (py > NE_YMAX || py < -NE_YMAX) continue; /* sopra il polo nord o sotto il sud: niente */
-    for (let i = 0; i < cw; i++){
-      const X = (i / r - V.x) / V.k, [lam, phi] = neInv((X - PJ.tx) / PJ.s, py);
-      if (lam < -Math.PI || lam > Math.PI || phi < -Math.PI / 2 || phi > Math.PI / 2) continue;
-      const lon = lam * 57.29577951308232, lat = phi * 57.29577951308232; let src = B, u, v;
-      if (D && lon >= D.x0 && lon < D.x1 && lat > D.y0 && lat <= D.y1){ src = D; u = (lon - D.x0) / (D.x1 - D.x0) * D.w; v = (D.y1 - lat) / (D.y1 - D.y0) * D.h; }
-      else { u = (lon + 180) / 360 * B.w; v = (90 - lat) / 180 * B.h; }
-      const si = ((v | 0) * src.w + (u | 0)) * 4, di = (j * cw + i) * 4, sd = src.d;
+    const phi = neInv(0, py)[1], lat = phi * R2D, kk = 1 / (neK(phi) * PJ.s);
+    const vB = Math.min(B.h - 1, (90 - lat) * bh | 0) * B.w;
+    const inD = D && lat > D.y0 && lat <= D.y1, vD = inD ? Math.min(D.h - 1, (D.y1 - lat) / (D.y1 - D.y0) * D.h | 0) * D.w : 0, dw = inD ? D.w / (D.x1 - D.x0) : 0;
+    let di = j * cw * 4;
+    for (let i = 0; i < cw; i++, di += 4){
+      const lon = ((i / r - V.x) / V.k - PJ.tx) * kk * R2D;
+      if (lon < -180 || lon > 180) continue;
+      let si, sd;
+      if (inD && lon >= D.x0 && lon < D.x1){ sd = D.d; si = (vD + ((lon - D.x0) * dw | 0)) * 4; }
+      else { sd = bd; si = (vB + Math.min(B.w - 1, (lon + 180) * bw | 0)) * 4; }
       o[di] = sd[si]; o[di + 1] = sd[si + 1]; o[di + 2] = sd[si + 2]; o[di + 3] = 255;
     }
   }
   ctx.putImageData(out, 0, 0);
+  SAT.v = { k:V.k, x:V.x, y:V.y }; cv.style.transform = "";
 }
 /* foto base: quella in cartella si vede subito, poi la sostituisco con la stessa foto NASA usata per il dettaglio
    (stessi colori: niente rettangoli di colore diverso quando ingrandisci) */
