@@ -72,7 +72,10 @@ html.tm-mari .s.hi{fill:#173f73;stroke:rgba(140,185,250,.45)} html.tm-mari .r.hi
 html.tm-mari .c.nz{fill:#263452;stroke:#5b74a6}
 .r{fill:none;stroke:none;pointer-events:none;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
 .rh{fill:none;stroke:transparent;stroke-width:16px;vector-effect:non-scaling-stroke;stroke-linecap:round;pointer-events:none}
-html:not(.tm-mari) .r{stroke:rgba(74,138,232,.55);stroke-width:.9px} html.sat:not(.tm-mari) .r{stroke:rgba(120,190,255,.95);stroke-width:1.3px}
+html:not(.tm-mari) .r{stroke:rgba(74,138,232,.5);stroke-width:.6px} html.sat:not(.tm-mari) .r{stroke:rgba(130,195,255,.85);stroke-width:.7px}
+#rlabels{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+.rl{position:absolute;left:0;top:0;font-size:10px;font-style:italic;font-weight:500;letter-spacing:.02em;color:#a9d1ff;white-space:nowrap;text-shadow:0 0 3px #04101f,0 0 2px #04101f,0 1px 2px rgba(0,0,0,.8);transform-origin:0 0}
+html.tm-mari #rlabels{display:none}
 html.tm-mari .r{stroke:#4a8ae8;stroke-width:1.4px} html.tm-mari .rh{pointer-events:stroke}
 html.tm-mari .r.off{stroke:#24324d;stroke-width:1px} html.tm-mari .rh.off{pointer-events:none}
 .r.known{stroke:#2fbf8f} .r.rip{stroke:#e0476b}
@@ -213,7 +216,7 @@ html.tm-mari .s.tg{fill:var(--target);stroke:#fff3c4;stroke-width:1.2px} html.tm
 </head>
 <body class="home">
 <div class="credit" id="credit" hidden>Immagini: NASA Blue Marble</div><div id="map"><canvas id="sat" hidden></canvas><svg id="svg" aria-label="Mappa del mondo"><g id="world"></g></svg></div>
-<div id="labels"></div>
+<div id="rlabels"></div><div id="labels"></div>
 <div id="tip"></div>
 <div class="zoom"><button id="satbtn" onclick="setSat(!SAT.on)" aria-label="Cambia vista" title="Satellite / mappa">🛰️</button>
   <button onclick="zoomBy(1.6)" aria-label="Ingrandisci">+</button>
@@ -568,7 +571,31 @@ function hl(k, cls, child){
   if (!child && (cls === "tg" || cls === "ok")) $("#glows").innerHTML = `<path class="glow${cls === "ok" ? " ok" : ""}${C[k].ln ? " ln" : ""}" d="${C[k].d}${subs(k).map(s => C[s] ? C[s].d : "").join("")}"/>`;
 }
 function setLabels(list){ LABELS = list; placeLabels(); }
+/* nomi dei fiumi, piccoli e in corsivo, solo nel tema Nazioni (nel tema Acqua darebbero la risposta) */
+const RANG = {};
+function riverAngles(){
+  for (const c of MS) if (c.ln && PATH[c.k]){ const p = PATH[c.k], L = p.getTotalLength(); let best = 0, bd = 1e9;
+    for (let i = 0; i <= 200; i++){ const q = p.getPointAtLength(L * i / 200), d = (q.x - c.x) ** 2 + (q.y - c.y) ** 2; if (d < bd){ bd = d; best = L * i / 200; } }
+    const a = p.getPointAtLength(Math.max(0, best - 4)), b = p.getPointAtLength(Math.min(L, best + 4));
+    let ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
+    RANG[c.k] = Math.max(-55, Math.min(55, ang)); }
+}
+let rlRaf = 0;
+function placeRivers(){
+  if (rlRaf) return; rlRaf = requestAnimationFrame(() => { rlRaf = 0;
+    const box = $("#rlabels"); if (MARI() || !M){ box.innerHTML = ""; return; }
+    const W = innerWidth, H = innerHeight, used = []; let h = "";
+    /* i fiumi lunghi prima; un nome compare solo se il fiume sullo schermo è abbastanza lungo e non si sovrappone a un altro */
+    for (const c of MS){ if (!c.ln) continue;
+      const span = Math.max(c.b[2] - c.b[0], c.b[3] - c.b[1]) * V.k; if (span < 55) continue;
+      const [x, y] = screenOf(c.x, c.y); if (x < -40 || y < -20 || x > W + 40 || y > H + 20) continue;
+      const w = c.n.length * 5.6 + 6, r = [x - w / 2 - 4, y - 9, x + w / 2 + 4, y + 9];
+      if (used.some(u => r[0] < u[2] && r[2] > u[0] && r[1] < u[3] && r[3] > u[1])) continue; used.push(r);
+      h += `<span class="rl" style="transform:translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${(RANG[c.k] || 0).toFixed(0)}deg) translate(-50%,-115%)">${esc(c.n)}</span>`; }
+    box.innerHTML = h; });
+}
 function placeLabels(){
+  placeRivers();
   $("#labels").innerHTML = LABELS.map(l => { const c = C[l.k], [x, y] = screenOf(c.x, c.y);
     return `<div class="lab ${l.cls || ""}" style="left:${x}px;top:${y}px">${esc(l.t || c.n)}${l.sub ? `<small>${esc(l.sub)}</small>` : ""}</div>`; }).join("");
 }
@@ -816,7 +843,7 @@ addEventListener("resize", () => { if (!M) return; if (!G && !EX) goTo(fitBox(zo
   if (S.opt.acqN && !C[S.opt.acqN]) S.opt.acqN = "";
   NQ = M.c.filter(c => c.q).map(c => c.k);
   setQ();
-  draw();
+  draw(); riverAngles();
   kMin = Math.min(innerWidth / M.W, innerHeight / M.H) * .6; kMax = kMin * 400;
   Object.assign(V, fitBox([0, 0, M.W, M.H], .95)); apply();
   home(); syncSoon(400);
