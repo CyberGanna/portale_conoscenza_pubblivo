@@ -74,7 +74,7 @@ html.tm-mari .c.nz{fill:#263452;stroke:#5b74a6}
 .rh{fill:none;stroke:transparent;stroke-width:16px;vector-effect:non-scaling-stroke;stroke-linecap:round;pointer-events:none}
 html:not(.tm-mari) .r{stroke:rgba(74,138,232,.5);stroke-width:.6px} html.sat:not(.tm-mari) .r{stroke:rgba(130,195,255,.85);stroke-width:.7px}
 #rlabels{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
-.rl{position:absolute;left:0;top:0;font-size:10px;font-style:italic;font-weight:500;letter-spacing:.02em;color:#a9d1ff;white-space:nowrap;text-shadow:0 0 3px #04101f,0 0 2px #04101f,0 1px 2px rgba(0,0,0,.8);transform-origin:0 0}
+#rlabels svg{position:absolute;inset:0;overflow:visible} #rlabels text{font-size:8px;font-style:italic;font-weight:500;letter-spacing:.03em;fill:#b5d8ff;paint-order:stroke;stroke:rgba(4,14,30,.85);stroke-width:2.2px;stroke-linejoin:round}
 html.tm-mari #rlabels{display:none}
 html.tm-mari .r{stroke:#4a8ae8;stroke-width:1.4px} html.tm-mari .rh{pointer-events:stroke}
 html.tm-mari .r.off{stroke:#24324d;stroke-width:1px} html.tm-mari .rh.off{pointer-events:none}
@@ -571,28 +571,43 @@ function hl(k, cls, child){
   if (!child && (cls === "tg" || cls === "ok")) $("#glows").innerHTML = `<path class="glow${cls === "ok" ? " ok" : ""}${C[k].ln ? " ln" : ""}" d="${C[k].d}${subs(k).map(s => C[s] ? C[s].d : "").join("")}"/>`;
 }
 function setLabels(list){ LABELS = list; placeLabels(); }
-/* nomi dei fiumi, piccoli e in corsivo, solo nel tema Nazioni (nel tema Acqua darebbero la risposta) */
-const RANG = {};
-function riverAngles(){
+/* nomi dei fiumi, piccoli e in corsivo, scritti lungo la curva del fiume (solo nel tema Nazioni: nel tema Acqua darebbero la risposta) */
+const RPTS = {};
+function riverAngles(){ /* per ogni fiume tengo una serie di punti attorno a metà del tratto principale */
   for (const c of MS) if (c.ln && PATH[c.k]){ const p = PATH[c.k], L = p.getTotalLength(); let best = 0, bd = 1e9;
-    for (let i = 0; i <= 200; i++){ const q = p.getPointAtLength(L * i / 200), d = (q.x - c.x) ** 2 + (q.y - c.y) ** 2; if (d < bd){ bd = d; best = L * i / 200; } }
-    const a = p.getPointAtLength(Math.max(0, best - 4)), b = p.getPointAtLength(Math.min(L, best + 4));
-    let ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
-    RANG[c.k] = Math.max(-55, Math.min(55, ang)); }
+    for (let i = 0; i <= 300; i++){ const q = p.getPointAtLength(L * i / 300), d = (q.x - c.x) ** 2 + (q.y - c.y) ** 2; if (d < bd){ bd = d; best = L * i / 300; } }
+    const st = .35, pts = [], at = l => { const q = p.getPointAtLength(l); return [q.x, q.y]; };
+    const back = [], fwd = [];
+    for (let l = best, prev = at(best); l > Math.max(0, best - 70); l -= st){ const q = at(l); if (Math.hypot(q[0] - prev[0], q[1] - prev[1]) > st * 4) break; back.push(q); prev = q; }
+    for (let l = best + st, prev = at(best); l < Math.min(L, best + 70); l += st){ const q = at(l); if (Math.hypot(q[0] - prev[0], q[1] - prev[1]) > st * 4) break; fwd.push(q); prev = q; }
+    RPTS[c.k] = { pts: [...back.reverse(), ...fwd], mid: back.length - 1 }; }
 }
-let rlRaf = 0;
+let rlRaf = 0, rlCtx = null; const RLW = {};
+const rlW = t => { if (RLW[t]) return RLW[t]; if (!rlCtx){ rlCtx = document.createElement("canvas").getContext("2d"); rlCtx.font = "italic 500 8px " + getComputedStyle(document.body).fontFamily; }
+  return RLW[t] = rlCtx.measureText(t).width + t.length * .24; };
 function placeRivers(){
   if (rlRaf) return; rlRaf = requestAnimationFrame(() => { rlRaf = 0;
     const box = $("#rlabels"); if (MARI() || !M){ box.innerHTML = ""; return; }
-    const W = innerWidth, H = innerHeight, used = []; let h = "";
-    /* i fiumi lunghi prima; un nome compare solo se il fiume sullo schermo è abbastanza lungo e non si sovrappone a un altro */
-    for (const c of MS){ if (!c.ln) continue;
-      const span = Math.max(c.b[2] - c.b[0], c.b[3] - c.b[1]) * V.k; if (span < 55) continue;
-      const [x, y] = screenOf(c.x, c.y); if (x < -40 || y < -20 || x > W + 40 || y > H + 20) continue;
-      const w = c.n.length * 5.6 + 6, r = [x - w / 2 - 4, y - 9, x + w / 2 + 4, y + 9];
+    const W = innerWidth, H = innerHeight, used = []; let defs = "", txt = "", n = 0;
+    for (const c of MS){ const R0 = c.ln && RPTS[c.k]; if (!R0 || R0.pts.length < 3) continue;
+      const [cx, cy] = screenOf(c.x, c.y); if (cx < -60 || cy < -30 || cx > W + 60 || cy > H + 30) continue;
+      const need = rlW(c.n) + 14, P = R0.pts.map(q => screenOf(q[0], q[1]));
+      /* vado avanti e indietro dal centro finché ho spazio per il nome */
+      let a = R0.mid, b = R0.mid, la = 0, lb = 0;
+      while (a > 0 && la < need / 2 + 2){ la += Math.hypot(P[a][0] - P[a - 1][0], P[a][1] - P[a - 1][1]); a--; }
+      while (b < P.length - 1 && lb < need / 2 + 2){ lb += Math.hypot(P[b + 1][0] - P[b][0], P[b + 1][1] - P[b][1]); b++; }
+      if (la + lb < need) continue; /* fiume troppo corto a questo ingrandimento */
+      let seg = P.slice(a, b + 1); if (seg[0][0] > seg[seg.length - 1][0]) seg.reverse(); /* da sinistra a destra, così il nome non è al contrario */
+      const xs = seg.map(q => q[0]), ys = seg.map(q => q[1]), r = [Math.min(...xs) - 3, Math.min(...ys) - 9, Math.max(...xs) + 3, Math.max(...ys) + 3];
       if (used.some(u => r[0] < u[2] && r[2] > u[0] && r[1] < u[3] && r[3] > u[1])) continue; used.push(r);
-      h += `<span class="rl" style="transform:translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${(RANG[c.k] || 0).toFixed(0)}deg) translate(-50%,-115%)">${esc(c.n)}</span>`; }
-    box.innerHTML = h; });
+      /* curva ammorbidita: il nome segue l'andamento del fiume, non ogni piccola ansa */
+      let sm = [seg[0]]; for (const q of seg) if (Math.hypot(q[0] - sm[sm.length - 1][0], q[1] - sm[sm.length - 1][1]) > 7) sm.push(q);
+      if (sm[sm.length - 1] !== seg[seg.length - 1]) sm.push(seg[seg.length - 1]);
+      for (let pass = 0; pass < 8 && sm.length > 3; pass++) sm = sm.map((q, i) => i === 0 || i === sm.length - 1 ? q : [(sm[i - 1][0] + 2 * q[0] + sm[i + 1][0]) / 4, (sm[i - 1][1] + 2 * q[1] + sm[i + 1][1]) / 4]);
+      const id = "rp" + n++;
+      defs += `<path id="${id}" d="M${sm.map(q => q[0].toFixed(1) + "," + q[1].toFixed(1)).join("L")}"/>`;
+      txt += `<text dy="-2.5"><textPath href="#${id}" startOffset="50%" text-anchor="middle">${esc(c.n)}</textPath></text>`; }
+    box.innerHTML = `<svg width="${W}" height="${H}"><defs>${defs}</defs>${txt}</svg>`; });
 }
 function placeLabels(){
   placeRivers();
