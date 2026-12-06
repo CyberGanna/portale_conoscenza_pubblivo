@@ -29,6 +29,22 @@ button{cursor:pointer;border:0;background:none}
 #map{position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;background:radial-gradient(ellipse at 50% 40%,#0b1426 0%,#050608 75%)}
 #map.drag{cursor:grabbing}
 #map svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#sat{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+/* vista satellite: la foto della Terra sotto, i paesi solo come confini */
+html.sat .sphere{fill:transparent;stroke:rgba(255,255,255,.25)} html.sat .grat{stroke:rgba(255,255,255,.06)}
+html.sat .c{fill:rgba(0,0,0,0);stroke:rgba(255,255,255,.55);stroke-width:.7px}
+html.sat .c.t{fill:rgba(0,0,0,0)} html.sat body:not(.explore) .c.t.zo{fill:rgba(3,6,12,.62);stroke:rgba(255,255,255,.18)} html.sat .c.off{fill:rgba(3,6,12,.62);stroke:rgba(255,255,255,.18)}
+html.sat .c.known{fill:rgba(16,185,129,.38)} html.sat .c.rip{fill:rgba(225,29,72,.42)}
+html.sat .c.k-eu{fill:rgba(96,165,250,.45)} html.sat .c.k-as{fill:rgba(250,204,21,.4)} html.sat .c.k-af{fill:rgba(251,146,60,.45)} html.sat .c.k-na{fill:rgba(167,139,250,.5)} html.sat .c.k-sa{fill:rgba(52,211,153,.45)} html.sat .c.k-oc{fill:rgba(34,211,238,.45)}
+html.sat .c.tg{fill:rgba(251,191,36,.55)} html.sat .c.ok{fill:rgba(52,211,153,.6)} html.sat .c.ko{fill:rgba(244,63,94,.6)} html.sat .c.sel{fill:rgba(91,155,255,.55)}
+@media (hover:hover){ html.sat body.explore .c:not(.t):hover,html.sat body.dove .c:not(.t):not(.off):hover{fill:rgba(255,255,255,.18)} }
+html.sat.tm-mari .c{fill:rgba(0,0,0,.18);stroke:rgba(255,255,255,.22)} html.sat.tm-mari .c.nz{fill:rgba(255,255,255,.12);stroke:rgba(255,255,255,.7)}
+html.sat.tm-mari .s{fill:rgba(0,0,0,0);stroke:rgba(160,200,255,.35)} html.sat.tm-mari .s.off{fill:rgba(3,6,12,.6)} html.sat.tm-mari .s.hi{fill:rgba(56,130,246,.25)}
+html.sat.tm-mari .s.known{fill:rgba(16,185,129,.38)} html.sat.tm-mari .s.rip{fill:rgba(225,29,72,.42)}
+html.sat.tm-mari .s.tg{fill:rgba(251,191,36,.55)} html.sat.tm-mari .s.ok{fill:rgba(52,211,153,.6)} html.sat.tm-mari .s.ko{fill:rgba(244,63,94,.6)} html.sat.tm-mari .s.sel{fill:rgba(91,155,255,.55)}
+@media (hover:hover){ html.sat.tm-mari body.explore .s:hover,html.sat.tm-mari body.dove .s:hover{fill:rgba(255,255,255,.15)} }
+html.sat.tm-mari .r{stroke:#5fb0ff}
+.credit{position:fixed;z-index:1;left:8px;bottom:4px;font-size:9.5px;color:rgba(255,255,255,.45);pointer-events:none}
 .sphere{fill:var(--sea);stroke:rgba(91,155,255,.18);stroke-width:1px;vector-effect:non-scaling-stroke}
 .grat{fill:none;stroke:rgba(255,255,255,.035);stroke-width:1px;vector-effect:non-scaling-stroke}
 .c{fill:var(--land);stroke:var(--border);stroke-width:.6px;vector-effect:non-scaling-stroke;stroke-linejoin:round;transition:fill .25s}
@@ -195,10 +211,10 @@ html.tm-mari .s.tg{fill:var(--target);stroke:#fff3c4;stroke-width:1.2px} html.tm
 </style>
 </head>
 <body class="home">
-<div id="map"><svg id="svg" aria-label="Mappa del mondo"><g id="world"></g></svg></div>
+<div class="credit" id="credit" hidden>Immagini: NASA Blue Marble</div><div id="map"><canvas id="sat" hidden></canvas><svg id="svg" aria-label="Mappa del mondo"><g id="world"></g></svg></div>
 <div id="labels"></div>
 <div id="tip"></div>
-<div class="zoom">
+<div class="zoom"><button id="satbtn" onclick="setSat(!SAT.on)" aria-label="Cambia vista" title="Satellite / mappa">🛰️</button>
   <button onclick="zoomBy(1.6)" aria-label="Ingrandisci">+</button>
   <button onclick="zoomBy(1/1.6)" aria-label="Rimpicciolisci">−</button>
   <button onclick="reframe()" aria-label="Inquadra"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
@@ -231,6 +247,76 @@ const ALIAS = { US:["usa","america","stati uniti d'america","u.s.a."], GB:["uk",
   AZ:["azerbaijan"], DJ:["djibouti"], SS:["sud sudan","south sudan"], ZA:["sud africa","repubblica sudafricana"], LC:["st lucia"], SA:["arabia"], MC:["principato di monaco"], CH:["confederazione elvetica"], DE:["deutschland"] };
 let M = null, C = {}, Q = [], QS = new Set(), NAMEIDX = [], NQ = [], MS = [];
 const MARI = () => S.opt.tema === "mari";
+
+/* ============ vista satellite (foto NASA Blue Marble, gratis e senza chiavi) ============
+   La foto è in proiezione "piatta" (longitudine/latitudine): la ridisegno pixel per pixel nella stessa proiezione
+   della mappa (Natural Earth). Quando ingrandisci molto chiedo alla NASA (GIBS) un pezzo più dettagliato. */
+const PJ = { s:179.9787040117577, tx:500, ty:260 };
+function neInv(x, y){ /* inversa della proiezione Natural Earth (come d3-geo) */
+  let phi = y, i = 25, delta;
+  do { const p2 = phi * phi, p4 = p2 * p2;
+    phi -= delta = (phi * (1.007226 + p2 * (0.015085 + p4 * (-0.044475 + 0.028874 * p2 - 0.005916 * p4))) - y) /
+      (1.007226 + p2 * (0.015085 * 3 + p4 * (-0.044475 * 7 + 0.028874 * 9 * p2 - 0.005916 * 11 * p4)));
+  } while (Math.abs(delta) > 1e-6 && --i > 0);
+  const p2 = phi * phi;
+  return [x / (0.8707 + p2 * (-0.131979 + p2 * (-0.013791 + p2 * p2 * p2 * (0.003971 - 0.001529 * p2)))), phi];
+}
+const NE_YMAX = (p => p * (1.007226 + p * p * (0.015085 + p ** 4 * (-0.044475 + 0.028874 * p * p - 0.005916 * p ** 4))))(Math.PI / 2);
+const SAT = { on:false, base:null, det:null, want:null, t:null, raf:0, busy:false, fail:0 };
+function loadImg(src, cors){ return new Promise((ok, ko) => { const im = new Image(); if (cors) im.crossOrigin = "anonymous"; im.onload = () => ok(im); im.onerror = ko; im.src = src; }); }
+function pixels(im){ const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext("2d"); x.drawImage(im, 0, 0); return { w:c.width, h:c.height, d:x.getImageData(0, 0, c.width, c.height).data }; }
+async function setSat(on){
+  S.opt.sat = on ? 1 : 0; save(); SAT.on = on;
+  document.documentElement.classList.toggle("sat", on); $("#sat").hidden = !on; $("#credit").hidden = !on;
+  const b = $("#satbtn"); if (b) b.textContent = on ? "🗺️" : "🛰️";
+  if (!G && !EX && $("#home") && !$("#home").hidden) home();
+  if (on && !SAT.base){ try { SAT.base = pixels(await loadImg("satellite.jpg")); } catch(e){ SAT.base = null; } }
+  satSoon(0);
+}
+/* ridisegno subito in bassa qualità mentre la mappa si muove, poi bene quando si ferma */
+function satSoon(ms = 160){
+  if (!SAT.on || !SAT.base) return;
+  if (!SAT.raf) SAT.raf = requestAnimationFrame(() => { SAT.raf = 0; satDraw(.4); });
+  clearTimeout(SAT.t); SAT.t = setTimeout(() => { satDraw(1); satDetail(); }, ms);
+}
+function satDraw(q){
+  const cv = $("#sat"), W = innerWidth, H = innerHeight, r = Math.min(devicePixelRatio || 1, 1.5) * q;
+  const cw = Math.max(1, Math.round(W * r)), ch = Math.max(1, Math.round(H * r));
+  if (cv.width !== cw || cv.height !== ch){ cv.width = cw; cv.height = ch; }
+  const ctx = cv.getContext("2d"), out = ctx.createImageData(cw, ch), o = out.data, B = SAT.base, D = SAT.det && SAT.det.k === V.k.toFixed(4) + "" ? SAT.det : (SAT.det && SAT.det.ok ? SAT.det : null);
+  const toW = 1 / (V.k * r);
+  for (let j = 0; j < ch; j++){
+    const Y = (j / r - V.y) / V.k, py = (PJ.ty - Y) / PJ.s;
+    if (py > NE_YMAX || py < -NE_YMAX) continue; /* sopra il polo nord o sotto il sud: niente */
+    for (let i = 0; i < cw; i++){
+      const X = (i / r - V.x) / V.k, [lam, phi] = neInv((X - PJ.tx) / PJ.s, py);
+      if (lam < -Math.PI || lam > Math.PI || phi < -Math.PI / 2 || phi > Math.PI / 2) continue;
+      const lon = lam * 57.29577951308232, lat = phi * 57.29577951308232; let src = B, u, v;
+      if (D && lon >= D.x0 && lon < D.x1 && lat > D.y0 && lat <= D.y1){ src = D; u = (lon - D.x0) / (D.x1 - D.x0) * D.w; v = (D.y1 - lat) / (D.y1 - D.y0) * D.h; }
+      else { u = (lon + 180) / 360 * B.w; v = (90 - lat) / 180 * B.h; }
+      const si = ((v | 0) * src.w + (u | 0)) * 4, di = (j * cw + i) * 4, sd = src.d;
+      o[di] = sd[si]; o[di + 1] = sd[si + 1]; o[di + 2] = sd[si + 2]; o[di + 3] = 255;
+    }
+  }
+  ctx.putImageData(out, 0, 0);
+}
+/* dettaglio: se la foto base è troppo sgranata per questo ingrandimento, chiedo alla NASA il pezzo visibile */
+async function satDetail(){
+  const B = SAT.base; if (!B || SAT.fail > 2) return;
+  const pts = []; for (const [sx, sy] of [[0, 0], [innerWidth, 0], [0, innerHeight], [innerWidth, innerHeight], [innerWidth / 2, 0], [innerWidth / 2, innerHeight], [0, innerHeight / 2], [innerWidth, innerHeight / 2]]){
+    const X = (sx - V.x) / V.k, Y = (sy - V.y) / V.k, [l, p] = neInv((X - PJ.tx) / PJ.s, Math.max(-NE_YMAX, Math.min(NE_YMAX, (PJ.ty - Y) / PJ.s))); pts.push([Math.max(-180, Math.min(180, l * 57.2958)), Math.max(-90, Math.min(90, p * 57.2958))]); }
+  let x0 = Math.min(...pts.map(p => p[0])), x1 = Math.max(...pts.map(p => p[0])), y0 = Math.min(...pts.map(p => p[1])), y1 = Math.max(...pts.map(p => p[1]));
+  /* serve dettaglio solo se sullo schermo un grado è più largo di quanto lo è nella foto base */
+  const need = innerWidth * Math.min(devicePixelRatio || 1, 1.5) / Math.max(.01, x1 - x0);
+  if (need < B.w / 360 * 1.3){ SAT.det = null; return; }
+  const mx = (x1 - x0) * .15, my = (y1 - y0) * .15; x0 = Math.max(-180, x0 - mx); x1 = Math.min(180, x1 + mx); y0 = Math.max(-90, y0 - my); y1 = Math.min(90, y1 + my);
+  if (SAT.det && x0 >= SAT.det.x0 && x1 <= SAT.det.x1 && y0 >= SAT.det.y0 && y1 <= SAT.det.y1 && (SAT.det.x1 - SAT.det.x0) < (x1 - x0) * 2.2) return;
+  const w = Math.min(2048, Math.round(innerWidth * Math.min(devicePixelRatio || 1, 1.5) * 1.3)), h = Math.max(64, Math.min(2048, Math.round(w * (y1 - y0) / (x1 - x0))));
+  const url = `https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=BlueMarble_ShadedRelief_Bathymetry&STYLES=&SRS=EPSG:4326&BBOX=${x0.toFixed(3)},${y0.toFixed(3)},${x1.toFixed(3)},${y1.toFixed(3)}&WIDTH=${w}&HEIGHT=${h}&FORMAT=image/jpeg`;
+  const id = SAT.want = url;
+  try { const im = await loadImg(url, true); if (SAT.want !== id) return; SAT.det = { ...pixels(im), x0, x1, y0, y1, ok:true }; SAT.fail = 0; satDraw(1); }
+  catch(e){ SAT.fail++; }
+}
 /* mari interni di un mare (il Mediterraneo comprende Tirreno, Adriatico...). Attenzione: nei paesi "sub" è la sottoregione, non va usata */
 const subs = k => C[k] && C[k].mar && Array.isArray(C[k].sub) ? C[k].sub : [];
 /* sezione Acqua: cosa (oceani, mari e golfi, fiumi) e, se vuoi, solo l'acqua di una nazione */
@@ -330,6 +416,7 @@ function rect(){ /* parte di schermo libera dai pannelli, dove inquadrare */
   return { l:l + 10, t:t + 10, r:r - 10, b:b - 10 };
 }
 function apply(){
+  satSoon();
   world.setAttribute("transform", `matrix(${V.k} 0 0 ${V.k} ${V.x} ${V.y})`);
   const rr = Math.max(3.2, Math.min(7, 2.6 + V.k * .25)) / V.k;
   for (const k in MARK) MARK[k].setAttribute("r", rr);
@@ -457,7 +544,7 @@ function paint(){
     const p = PATH[c.k]; if (!p) continue;
     const off = !mari && c.q && zona !== "mondo" && !inZone(c.k, zona) && !(G && G.ripasso);
     const kc = EX && S.opt.cont && !mari && c.q && CONT_N[c.c] ? " k-" + c.c : "";
-    p.setAttribute("class", "c" + (c.q ? "" : " t") + (off ? " off" : "") + (nz === c.k ? " nz" : "") + kc + (!G && !EX && c.q && !mari ? (S.c[c.k] && S.c[c.k].r ? " rip" : isKnown(c.k) ? " known" : "") : ""));
+    p.setAttribute("class", "c" + (c.q ? "" : " t") + (!c.q && !mari && zona !== "mondo" && !(G && G.ripasso) && !inZone(c.k, zona) ? " zo" : "") + (off ? " off" : "") + (nz === c.k ? " nz" : "") + kc + (!G && !EX && c.q && !mari ? (S.c[c.k] && S.c[c.k].r ? " rip" : isKnown(c.k) ? " known" : "") : ""));
     if (MARK[c.k]) MARK[c.k].setAttribute("class", "m" + (off ? " off" : "") + kc + (!G && !EX && !mari ? (S.c[c.k] && S.c[c.k].r ? " rip" : isKnown(c.k) ? " known" : "") : ""));
   }
   $("#glows").innerHTML = "";
@@ -496,6 +583,7 @@ function home(){
     ${mari ? `<div class="sec"><h3>Cosa</h3><div class="chips">${Object.entries(ACQ).map(([k, t]) => `<button class="chip ${(k === "tutto" ? (S.opt.acq || "tutto") === "tutto" : (S.opt.acq || "").split(",").includes(k)) ? "on" : ""}" onclick="togAcq('${k}')">${t}</button>`).join("")}</div></div>
     <div class="sec"><h3>Nazione</h3><select class="nsel" onchange="setAcqN(this.value)"><option value="">🌍 Tutto il mondo</option>${acqNations().map(k => `<option value="${k}" ${S.opt.acqN === k ? "selected" : ""}>${esc(C[k].n)}</option>`).join("")}</select><p class="muted" style="margin-top:8px">${S.opt.acqN ? "Solo i mari che la bagnano e i fiumi che la attraversano." : "Scegli una nazione per avere solo i suoi mari e i suoi fiumi."}${inz.length ? "" : " Con questa scelta non c'è niente: prova a mettere Tutto."}</p></div>` : ""}
     ${mari ? "" : `<div class="sec"><h3>Zona</h3><div class="chips">${Object.entries(ZONE).map(([k, t]) => `<button class="chip ${(k === "mondo" ? z === "mondo" : z.split("+").includes(k)) ? "on" : ""}" onclick="togZona('${k}')">${t}</button>`).join("")}</div><p class="muted" style="margin-top:8px">Puoi sceglierne più di una insieme.</p></div>`}
+    <div class="sec"><h3>Vista</h3><div class="chips"><button class="chip ${SAT.on ? "on" : ""}" onclick="setSat(true)">🛰️ Satellite</button><button class="chip ${SAT.on ? "" : "on"}" onclick="setSat(false)">🗺️ Mappa scura</button></div></div>
     <div class="sec"><h3>Domande per partita</h3><div class="chips">${[10, 20, 50, 0].map(n => `<button class="chip ${S.opt.n === n ? "on" : ""}" onclick="opt('n',${n})">${n || "Tutte (" + inz.length + ")"}</button>`).join("")}</div></div>
     <div class="sec"><h3>Come rispondo a "${mari ? "Come si chiama?" : "Che nazione è?"}"</h3><div class="chips"><button class="chip ${S.opt.risp === "scelte" ? "on" : ""}" onclick="opt('risp','scelte')">Scelgo tra 4</button><button class="chip ${S.opt.risp === "scrivo" ? "on" : ""}" onclick="opt('risp','scrivo')">La scrivo io</button></div></div>
     ${rip.length ? `<div class="sec"><h3>Da ripassare (${rip.length})</h3><div class="riplist">${rip.sort((a, b) => C[a].n.localeCompare(C[b].n, "it")).map(k => `<button onclick="explore('${k}')">${esc(C[k].n)}</button>`).join("")}</div></div>` : ""}
@@ -722,6 +810,7 @@ addEventListener("resize", () => { if (!M) return; if (!G && !EX) goTo(fitBox(zo
   kMin = Math.min(innerWidth / M.W, innerHeight / M.H) * .6; kMax = kMin * 400;
   Object.assign(V, fitBox([0, 0, M.W, M.H], .95)); apply();
   home(); syncSoon(400);
+  if (S.opt.sat !== 0) setSat(true); /* la vista satellite parte accesa (si spegne con il tasto in alto) */
 })();
 </script>
 </body>
