@@ -74,7 +74,7 @@ html.tm-mari .c.nz{fill:#263452;stroke:#5b74a6}
 .rh{fill:none;stroke:transparent;stroke-width:16px;vector-effect:non-scaling-stroke;stroke-linecap:round;pointer-events:none}
 html:not(.tm-mari) .r{stroke:rgba(74,138,232,.5);stroke-width:.6px} html.sat:not(.tm-mari) .r{stroke:rgba(130,195,255,.85);stroke-width:.7px}
 #rlabels{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
-#rlabels svg{position:absolute;inset:0;overflow:visible} #rlabels text{font-size:8px;font-style:italic;font-weight:500;letter-spacing:.03em;fill:#b5d8ff;paint-order:stroke;stroke:rgba(4,14,30,.85);stroke-width:2.2px;stroke-linejoin:round}
+#rlabels svg{position:absolute;inset:0;overflow:visible} #rlabels text{font-size:7px;font-style:italic;font-weight:500;letter-spacing:.03em;fill:#b5d8ff;paint-order:stroke;stroke:rgba(4,14,30,.85);stroke-width:2.2px;stroke-linejoin:round}
 html.tm-mari #rlabels{display:none}
 html.tm-mari .r{stroke:#4a8ae8;stroke-width:1.4px} html.tm-mari .rh{pointer-events:stroke}
 html.tm-mari .r.off{stroke:#24324d;stroke-width:1px} html.tm-mari .rh.off{pointer-events:none}
@@ -583,11 +583,11 @@ function riverAngles(){ /* per ogni fiume tengo una serie di punti attorno a met
     RPTS[c.k] = { pts: [...back.reverse(), ...fwd], mid: back.length - 1 }; }
 }
 let rlRaf = 0, rlCtx = null; const RLW = {};
-const rlW = t => { if (RLW[t]) return RLW[t]; if (!rlCtx){ rlCtx = document.createElement("canvas").getContext("2d"); rlCtx.font = "italic 500 8px " + getComputedStyle(document.body).fontFamily; }
+const rlW = t => { if (RLW[t]) return RLW[t]; if (!rlCtx){ rlCtx = document.createElement("canvas").getContext("2d"); rlCtx.font = "italic 500 7px " + getComputedStyle(document.body).fontFamily; }
   return RLW[t] = rlCtx.measureText(t).width + t.length * .24; };
 function placeRivers(){
   if (rlRaf) return; rlRaf = requestAnimationFrame(() => { rlRaf = 0;
-    const box = $("#rlabels"); if (MARI() || !M){ box.innerHTML = ""; return; }
+    const box = $("#rlabels"); if (MARI() || !M || V.k < kMin * 4.5){ box.innerHTML = ""; return; } /* nomi solo dopo un po' di zoom */
     const W = innerWidth, H = innerHeight, used = []; let defs = "", txt = "", n = 0;
     for (const c of MS){ const R0 = c.ln && RPTS[c.k]; if (!R0 || R0.pts.length < 3) continue;
       const [cx, cy] = screenOf(c.x, c.y); if (cx < -60 || cy < -30 || cx > W + 60 || cy > H + 30) continue;
@@ -604,6 +604,10 @@ function placeRivers(){
       let sm = [seg[0]]; for (const q of seg) if (Math.hypot(q[0] - sm[sm.length - 1][0], q[1] - sm[sm.length - 1][1]) > 7) sm.push(q);
       if (sm[sm.length - 1] !== seg[seg.length - 1]) sm.push(seg[seg.length - 1]);
       for (let pass = 0; pass < 8 && sm.length > 3; pass++) sm = sm.map((q, i) => i === 0 || i === sm.length - 1 ? q : [(sm[i - 1][0] + 2 * q[0] + sm[i + 1][0]) / 4, (sm[i - 1][1] + 2 * q[1] + sm[i + 1][1]) / 4]);
+      /* se la curva gira troppo le lettere si schiacciano: allora scrivo dritto, nella direzione media del fiume */
+      let turn = 0; for (let i = 1; i < sm.length - 1; i++){ const a1 = Math.atan2(sm[i][1] - sm[i - 1][1], sm[i][0] - sm[i - 1][0]), a2 = Math.atan2(sm[i + 1][1] - sm[i][1], sm[i + 1][0] - sm[i][0]); let d = Math.abs(a2 - a1); if (d > Math.PI) d = 2 * Math.PI - d; turn += d; }
+      if (turn > .45){ const p0 = sm[0], p1 = sm[sm.length - 1], mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2; let ang = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]);
+        const half = need / 2 + 4; sm = [[mx - Math.cos(ang) * half, my - Math.sin(ang) * half], [mx + Math.cos(ang) * half, my + Math.sin(ang) * half]]; }
       const id = "rp" + n++;
       defs += `<path id="${id}" d="M${sm.map(q => q[0].toFixed(1) + "," + q[1].toFixed(1)).join("L")}"/>`;
       txt += `<text dy="-2.5"><textPath href="#${id}" startOffset="50%" text-anchor="middle">${esc(c.n)}</textPath></text>`; }
