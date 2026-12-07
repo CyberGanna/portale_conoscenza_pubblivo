@@ -28,6 +28,7 @@ button{cursor:pointer;border:0;background:none}
 /* ---------- mappa ---------- */
 #map{position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;background:radial-gradient(ellipse at 50% 40%,#0b1426 0%,#050608 75%)}
 #map.drag{cursor:grabbing}
+html.sat #map{background:#1b4c86} /* mentre trascini, i bordi non ancora ridisegnati sembrano mare, non buchi neri */
 #map svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 #sat{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;transform-origin:0 0;will-change:transform}
 /* vista satellite: la foto della Terra sotto, i paesi solo come confini */
@@ -290,11 +291,24 @@ function loadImg(src, cors){ return new Promise((ok, ko) => { const im = new Ima
 function pixels(im){ const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext("2d"); x.drawImage(im, 0, 0); return { w:c.width, h:c.height, d:x.getImageData(0, 0, c.width, c.height).data }; }
 async function setSat(on){
   S.opt.sat = on ? 1 : 0; save(); SAT.on = on;
-  document.documentElement.classList.toggle("sat", on); $("#sat").hidden = !on; $("#credit").hidden = !on;
   const b = $("#satbtn"); if (b) b.textContent = on ? "🗺️" : "🛰️";
+  /* finché la foto non è pronta resta la mappa scura (prima si vedeva una foto più scura e poi cambiava colore) */
+  const show = () => { const v = SAT.on && !!SAT.base; document.documentElement.classList.toggle("sat", v); $("#sat").hidden = !v; $("#credit").hidden = !v; };
+  show();
   if (!G && !EX && $("#home") && !$("#home").hidden) home();
-  if (on && !SAT.base){ try { SAT.base = pixels(await loadImg("satellite.jpg")); } catch(e){ SAT.base = null; } satBase(); }
+  if (on && !SAT.base && !SAT.loading){ SAT.loading = 1;
+    try { SAT.base = pixels(await baseImg()); }
+    catch(e){ try { SAT.base = pixels(await loadImg("satellite.jpg")); } catch(e2){ SAT.base = null; } }
+    SAT.loading = 0; show(); }
   satSoon(0);
+}
+/* foto base: la stessa della NASA usata per il dettaglio (rilievo + fondali), salvata nel telefono dopo la prima volta */
+async function baseImg(){
+  const url = GIBS(-180, -90, 180, 90, 4096, 2048);
+  try { const c = await caches.open("nazioni-rilievo"); let r = await c.match(url);
+    if (!r){ r = await fetch(url, { mode:"cors" }); if (!r.ok) throw new Error(r.status); await c.put(url, r.clone()); }
+    const u = URL.createObjectURL(await r.blob()); try { return await loadImg(u); } finally { setTimeout(() => URL.revokeObjectURL(u), 5000); } }
+  catch(e){ return loadImg(url, true); }
 }
 /* mentre la mappa si muove NON ricalcolo la foto (è pesante): sposto e ingrandisco quella già disegnata (veloce, la fa la scheda grafica);
    ogni tanto la rifaccio leggera per riempire i bordi, e la rifaccio bene appena ti fermi */
@@ -303,7 +317,7 @@ function satSoon(ms = 140){
   const cv = $("#sat"), v0 = SAT.v;
   if (v0){ const s = V.k / v0.k; cv.style.transform = `matrix(${s},0,0,${s},${V.x - v0.x * s},${V.y - v0.y * s})`; }
   const now = performance.now();
-  if (!SAT.raf && (!v0 || now - (SAT.lt || 0) > 320)) SAT.raf = requestAnimationFrame(() => { SAT.raf = 0; SAT.lt = performance.now(); satDraw(.5); });
+  if (!SAT.raf && (!v0 || now - (SAT.lt || 0) > 160)) SAT.raf = requestAnimationFrame(() => { SAT.raf = 0; SAT.lt = performance.now(); satDraw(.35); });
   clearTimeout(SAT.t); SAT.t = setTimeout(() => { satDraw(1); satDetail(); }, ms);
 }
 /* Natural Earth: la latitudine dipende solo dalla riga, la longitudine è x diviso un numero che dipende dalla latitudine.
@@ -333,13 +347,6 @@ function satDraw(q){
   }
   ctx.putImageData(out, 0, 0);
   SAT.v = { k:V.k, x:V.x, y:V.y }; cv.style.transform = "";
-}
-/* foto base: quella in cartella si vede subito, poi la sostituisco con la stessa foto NASA usata per il dettaglio
-   (stessi colori: niente rettangoli di colore diverso quando ingrandisci) */
-async function satBase(){
-  if (SAT.gibsBase) return; SAT.gibsBase = 1;
-  try { const im = await loadImg(GIBS(-180, -90, 180, 90, 4096, 2048), true); SAT.base = pixels(im); SAT.base.g = 1; satDraw(1); }
-  catch(e){ SAT.fail++; }
 }
 const GIBS = (x0, y0, x1, y1, w, h) => `https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=BlueMarble_ShadedRelief_Bathymetry&STYLES=&SRS=EPSG:4326&BBOX=${x0.toFixed(3)},${y0.toFixed(3)},${x1.toFixed(3)},${y1.toFixed(3)}&WIDTH=${w}&HEIGHT=${h}&FORMAT=image/jpeg`;
 const SAT_R = () => Math.min(devicePixelRatio || 1, 2);
