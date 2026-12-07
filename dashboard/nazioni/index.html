@@ -183,6 +183,21 @@ html.tm-mari .s.tg{fill:var(--target);stroke:#fff3c4;stroke-width:1.2px} html.tm
 .fb .t span{display:block;color:var(--muted);font-size:12.5px;margin-top:2px;line-height:1.4}
 .hint{font-size:12.5px;color:var(--muted);text-align:center;padding:4px 0 2px}
 
+/* capitali e bandiere */
+.flags{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.flag{padding:8px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid var(--line);display:grid;place-items:center;transition:background .2s}
+.flag:hover{background:rgba(255,255,255,.1)}
+.flag img{width:100%;max-width:150px;aspect-ratio:4/3;object-fit:cover;border-radius:5px;display:block;box-shadow:0 0 0 1px rgba(255,255,255,.14)}
+.flag.ok{background:rgba(52,211,153,.22);border-color:var(--ok)} .flag.ko{background:rgba(244,63,94,.2);border-color:var(--ko)} .flag[disabled]{cursor:default}
+.flag.ok img{box-shadow:0 0 0 3px var(--ok)} .flag.ko img{box-shadow:0 0 0 3px var(--ko)}
+.cbsum{display:grid;gap:6px;margin:10px 2px 0;font-size:13.5px;line-height:1.35}
+.cbsum span{flex:1;min-width:0} .cbsum span img{vertical-align:middle;margin-left:4px}
+.cbsum div{display:flex;align-items:center;gap:8px} .cbsum i{font-style:normal;width:18px;text-align:center;font-weight:700} .cbsum .y{color:var(--ok)} .cbsum .n{color:var(--ko)}
+.cbsum img{width:38px;aspect-ratio:4/3;object-fit:cover;border-radius:3px;box-shadow:0 0 0 1px rgba(255,255,255,.2)}
+.cbsum small{color:var(--muted);font-size:11.5px}
+.steps{display:flex;gap:5px;margin-top:7px} .steps i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.1)} .steps i.on{background:var(--target)} .steps i.y{background:var(--ok)} .steps i.n{background:var(--ko)}
+.exflag{display:flex;align-items:center;gap:10px;margin:6px 0 2px} .exflag img{width:52px;aspect-ratio:4/3;object-fit:cover;border-radius:4px;box-shadow:0 0 0 1px rgba(255,255,255,.2)}
+@media (max-width:760px){ .flag img{max-width:110px} .flags{gap:6px} .flag{padding:6px} }
 /* fine partita */
 #end{position:fixed;z-index:7;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100% - 32px));max-height:calc(100% - 40px);overflow-y:auto;border-radius:26px;padding:24px;text-align:center}
 #end .big{font-size:46px;font-weight:700;letter-spacing:-.04em;margin:6px 0 2px}
@@ -249,6 +264,10 @@ const ALIAS = { US:["usa","america","stati uniti d'america","u.s.a."], GB:["uk",
   BA:["bosnia"], TT:["trinidad"], ST:["sao tome"], RU:["federazione russa"], BY:["belarus"], MD:["moldova"], KG:["kirghisia","kyrgyzstan"], PS:["palestine","stato di palestina"], VC:["saint vincent","st vincent"], KN:["saint kitts","st kitts"],
   AG:["antigua"], FM:["micronesia"], GW:["guinea bissau"], PG:["papua"], BH:["bahrain"], RW:["rwanda"], KZ:["kazakhstan","kazakistan"], TJ:["tajikistan"], CV:["cabo verde"], LK:["ceylon"], IR:["persia"], TH:["tailandia"],
   AZ:["azerbaijan"], DJ:["djibouti"], SS:["sud sudan","south sudan"], ZA:["sud africa","repubblica sudafricana"], LC:["st lucia"], SA:["arabia"], MC:["principato di monaco"], CH:["confederazione elvetica"], DE:["deutschland"] };
+/* capitali (in italiano) e bandiere (cartella bandiere/, da flag-icons, licenza MIT) */
+const CAP = {"ZW":"Harare","ZM":"Lusaka","YE":"Sana'a","VN":"Hanoi","VE":"Caracas","VA":"Città del Vaticano","VU":"Port Vila","UZ":"Tashkent","UY":"Montevideo","FM":"Palikir","MH":"Majuro","US":"Washington","GB":"Londra","AE":"Abu Dhabi","UA":"Kiev","UG":"Kampala","TM":"Aşgabat","TR":"Ankara","TN":"Tunisi","TT":"Port of Spain","TO":"Nuku'alofa","TG":"Lomé","TL":"Dili","TH":"Bangkok","TZ":"Dodoma","TJ":"Dushanbe","TW":"Taipei","SY":"Damasco","CH":"Berna","SE":"Stoccolma","SZ":"Mbabane","SR":"Paramaribo","SS":"Juba","SD":"Khartum","LK":"Colombo","ES":"Madrid","KR":"Seul","ZA":"Pretoria","SO":"Mogadiscio","SB":"Honiara","SK":"Bratislava","SI":"Lubiana","SG":"Singapore","SL":"Freetown","SC":"Victoria","RS":"Belgrado","SN":"Dakar","SA":"Riad","ST":"São Tomé","SM":"San Marino","WS":"Apia","VC":"Kingstown","LC":"Castries","KN":"Basseterre","RW":"Kigali","RU":"Mosca","RO":"Bucarest","QA":"Doha","PT":"Lisbona","PL":"Varsavia","PH":"Manila","PE":"Lima","PY":"Asunción","PG":"Port Moresby","PA":"Panamá","PW":"Ngerulmud","PK":"Islamabad","OM":"Mascate","NO":"Oslo","KP":"Pyongyang","NG":"Abuja","NE":"Niamey","NI":"Managua","NZ":"Wellington","NL":"Amsterdam","NP":"Kathmandu","NR":"Yaren","NA":"Windhoek","MZ":"Maputo","MA":"Rabat","ME":"Podgorica","MN":"Ulan Bator","MD":"Chișinău","MC":"Monaco","MX":"Città del Messico","MU":"Port Louis","MR":"Nouakchott","MT":"La Valletta","ML":"Bamako","MV":"Malé","MY":"Kuala Lumpur","MW":"Lilongwe","MG":"Antananarivo","MK":"Skopje","LU":"Lussemburgo","LT":"Vilnius","LI":"Vaduz","LY":"Tripoli","LR":"Monrovia","LS":"Maseru","LB":"Beirut","LV":"Riga","LA":"Vientiane","KG":"Bishkek","KW":"Kuwait","XK":"Pristina","KI":"Tarawa Sud","KE":"Nairobi","KZ":"Astana","JO":"Amman","JP":"Tokyo","JM":"Kingston","IT":"Roma","IL":"Gerusalemme","PS":"Ramallah","IE":"Dublino","IQ":"Baghdad","IR":"Teheran","ID":"Giacarta","IN":"Nuova Delhi","IS":"Reykjavík","HU":"Budapest","HN":"Tegucigalpa","HT":"Port-au-Prince","GY":"Georgetown","GW":"Bissau","GN":"Conakry","GT":"Città del Guatemala","GD":"Saint George's","GR":"Atene","GH":"Accra","DE":"Berlino","GE":"Tbilisi","GM":"Banjul","GA":"Libreville","FR":"Parigi","FI":"Helsinki","FJ":"Suva","ET":"Addis Abeba","EE":"Tallinn","ER":"Asmara","GQ":"Malabo","SV":"San Salvador","EG":"Il Cairo","EC":"Quito","DO":"Santo Domingo","DM":"Roseau","DJ":"Gibuti","DK":"Copenaghen","CZ":"Praga","CY":"Nicosia","CU":"L'Avana","HR":"Zagabria","CI":"Yamoussoukro","CR":"San José","CD":"Kinshasa","CG":"Brazzaville","KM":"Moroni","CO":"Bogotá","CN":"Pechino","CL":"Santiago","TD":"N'Djamena","CF":"Bangui","CV":"Praia","CA":"Ottawa","CM":"Yaoundé","KH":"Phnom Penh","MM":"Naypyidaw","BI":"Gitega","BF":"Ouagadougou","BG":"Sofia","BN":"Bandar Seri Begawan","BR":"Brasília","BW":"Gaborone","BA":"Sarajevo","BO":"Sucre","BT":"Thimphu","BJ":"Porto-Novo","BZ":"Belmopan","BE":"Bruxelles","BY":"Minsk","BB":"Bridgetown","BD":"Dhaka","BH":"Manama","BS":"Nassau","AZ":"Baku","AT":"Vienna","AU":"Canberra","AM":"Erevan","AR":"Buenos Aires","AG":"Saint John's","AO":"Luanda","AD":"Andorra la Vella","DZ":"Algeri","AL":"Tirana","AF":"Kabul","TV":"Funafuti"};
+const CAP_NOTE = {"BO":"La Paz è la sede del governo","ZA":"Ne ha tre: Pretoria, Città del Capo e Bloemfontein","LK":"Capitale ufficiale: Sri Jayawardenepura Kotte","IL":"Riconosciuta solo da pochi paesi; molte ambasciate sono a Tel Aviv","PS":"Sede del governo; la capitale rivendicata è Gerusalemme Est","SZ":"Lobamba è la capitale legislativa e reale","NR":"Non ha una capitale ufficiale: Yaren è la sede del governo","CI":"Abidjan è la città più grande e la sede di molti uffici","TZ":"Dar es Salaam è la città più grande","NG":"Fino al 1991 era Lagos","KZ":"Dal 2019 al 2022 si chiamava Nur-Sultan","BI":"Dal 2019; prima era Bujumbura","MM":"Dal 2006; prima era Yangon (Rangoon)","BJ":"Cotonou è la sede del governo","NL":"Il governo è all'Aia"};
+const FLAG = k => `bandiere/${k.toLowerCase()}.svg`;
 let M = null, C = {}, Q = [], QS = new Set(), NAMEIDX = [], NQ = [], MS = [];
 const MARI = () => S.opt.tema === "mari";
 
@@ -644,6 +663,7 @@ function home(){
     <div class="modes">
       <button class="mode" onclick="start('nome')" ${inz.length ? "" : "disabled"}><span class="ic" style="background:linear-gradient(135deg,#fbbf24,#f97316)">🗺️</span><span><b>${mari ? "Come si chiama?" : "Che nazione è?"}</b><span class="d">${mari ? "Si colora un mare, un oceano o un fiume" : "Si colora una nazione"} sulla mappa, tu dici come si chiama</span></span></button>
       <button class="mode" onclick="start('dove')" ${inz.length ? "" : "disabled"}><span class="ic" style="background:linear-gradient(135deg,#38bdf8,#6366f1)">📍</span><span><b>Dov'è?</b><span class="d">Ti dico il nome, tu ${mari ? "lo trovi" : "la tocchi"} sulla mappa</span></span></button>
+      ${mari ? "" : `<button class="mode" onclick="start('cb')" ${inz.length ? "" : "disabled"}><span class="ic" style="background:linear-gradient(135deg,#a78bfa,#ec4899)">🏳️</span><span><b>Capitali e bandiere</b><span class="d">Tutto insieme: riconosci la nazione (o la trovi sulla mappa), poi scegli la capitale e la bandiera</span></span></button>`}
       <button class="mode" onclick="start('misto',true)" ${rip.length ? "" : "disabled"}><span class="ic" style="background:linear-gradient(135deg,#fb7185,#e11d48)">🔁</span><span><b>Ripasso</b><span class="d">${rip.length ? "Solo quelli che hai sbagliato, nei due modi" : "Vuoto: quelli che sbagli arrivano qui"}</span></span>${rip.length ? `<span class="badge">${rip.length}</span>` : ""}</button>
       <button class="mode" onclick="explore()"><span class="ic" style="background:linear-gradient(135deg,#34d399,#14b8a6)">🔎</span><span><b>Esplora</b><span class="d">Tocca la mappa e scopri ${mari ? "i nomi di mari e fiumi" : "nomi e continenti"}, senza punteggio</span></span></button>
     </div>
@@ -671,7 +691,7 @@ function start(mode, ripasso = false){
   if (!ripasso){ const rec = new Set(S.recent || []); pool = [...pool.filter(k => !rec.has(k)), ...pool.filter(k => rec.has(k))]; }
   const n = ripasso ? pool.length : (S.opt.n || pool.length);
   if (!ripasso){ S.recent = [...pool.slice(0, n), ...(S.recent || [])].filter((k, i, arr) => arr.indexOf(k) === i).slice(0, Math.max(0, Math.floor(pool.length * .6))); save(); }
-  G = { mode, mix: mode === "misto", ripasso, zona: z, list: pool.slice(0, n), i: -1, ok: 0, ko: 0, wrong: [], cur: null, wait: false };
+  G = { mode, mix: mode === "misto", cb: mode === "cb", ripasso, zona: z, list: pool.slice(0, n), i: -1, ok: 0, ko: 0, wrong: [], cur: null, wait: false };
   document.body.className = "play"; paint(); next();
 }
 function score(k){ const x = S.c[k]; if (!x) return 0; if (x.r) return -1; return Math.min(3, x.ok) - x.ko * .5; }
@@ -679,19 +699,20 @@ function next(){
   G.i++; setLabels([]); paint();
   if (G.i >= G.list.length) return finish();
   G.cur = G.list[G.i]; G.wait = false;
-  G.qmode = G.mix ? (Math.random() < .5 ? "nome" : "dove") : G.mode;
+  G.qmode = G.mix || G.cb ? (Math.random() < .5 ? "nome" : "dove") : G.mode; G.cbs = 0; G.cbr = []; G.capOn = 0;
   document.body.className = "play " + (G.qmode === "dove" ? "dove" : "nome");
-  G.mode = G.mix ? G.qmode : G.mode;
+  G.mode = G.mix || G.cb ? G.qmode : G.mode;
   showOnly("qbar", "ans");
-  const prog = `${G.i + 1} di ${G.list.length}  ·  ✓ ${G.ok}  ✗ ${G.ko}${G.ripasso ? "  ·  Ripasso" : ""}`;
+  const prog = `${G.i + 1} di ${G.list.length}  ·  ✓ ${G.ok}  ✗ ${G.ko}${G.ripasso ? "  ·  Ripasso" : ""}${G.cb ? "  ·  Capitali e bandiere" : ""}`; G.prog = prog;
+  const stp = G.cb ? cbSteps() : "";
   const pct = G.i / G.list.length * 100;
   if (G.qmode === "nome"){
-    $("#qbar").innerHTML = `<div class="q"><small>${prog}</small><b>${!MARI() ? "Che nazione è quella <em>colorata</em>?" : C[G.cur].ln ? "Che fiume è quello <em>colorato</em>?" : C[G.cur].t === "Oceano" ? "Che oceano è quello <em>colorato</em>?" : "Come si chiama quest'acqua <em>colorata</em>?"}</b><div class="bar"><i style="width:${pct}%"></i></div></div>${exitBtn()}`;
+    $("#qbar").innerHTML = `<div class="q"><small>${prog}</small><b>${!MARI() ? "Che nazione è quella <em>colorata</em>?" : C[G.cur].ln ? "Che fiume è quello <em>colorato</em>?" : C[G.cur].t === "Oceano" ? "Che oceano è quello <em>colorato</em>?" : "Come si chiama quest'acqua <em>colorata</em>?"}</b><div class="bar"><i style="width:${pct}%"></i></div>${stp}</div>${exitBtn()}`;
     hl(G.cur, "tg");
     if (S.opt.risp === "scrivo") askType(); else askChoices();
     { const k0 = G.cur; requestAnimationFrame(() => goTo(focusView(k0))); }
   } else {
-    $("#qbar").innerHTML = `<div class="q"><small>${prog}</small><b>Dov'è <em>${esc(C[G.cur].n)}</em>?</b><div class="bar"><i style="width:${pct}%"></i></div></div>${exitBtn()}`;
+    $("#qbar").innerHTML = `<div class="q"><small>${prog}</small><b>Dov'è <em>${esc(C[G.cur].n)}</em>?</b><div class="bar"><i style="width:${pct}%"></i></div>${stp}</div>${exitBtn()}`;
     $("#ans").innerHTML = `<div class="hint">Trascina e ingrandisci la mappa, poi tocca ${!MARI() ? "la nazione" : C[G.cur].ln ? "il fiume" : "il punto giusto"}.</div><div class="row"><button class="btn grow" onclick="answerDove(null)">Non lo so</button></div>`;
     { const z0 = G.zona; requestAnimationFrame(() => goTo(startView(z0))); }
   }
@@ -700,6 +721,16 @@ const exitBtn = () => `<button class="x" onclick="quit()" aria-label="Esci"><svg
 function quit(){ clearTimeout(G && G.auto); const done = G ? G.ok + G.ko : 0; if (done){ G.list = G.list.slice(0, done); finish(); } else home(); }
 
 /* risposta: 4 scelte, con i paesi vicini come trappole (sono quelli che si confondono) */
+/* 3 trappole: 2 tra le più vicine e 1 dello stesso continente */
+function nearPick(k0){
+  const c = C[k0];
+  const zq = G.zona === "mondo" ? [] : Q.filter(k => inZone(k, G.zona)); let cand = zq.length >= 8 ? zq : Q;
+  if (c.mar){ const same = cand.filter(k => !!C[k].ln === !!c.ln), all = Q.filter(k => !!C[k].ln === !!c.ln); cand = same.length >= 8 ? same : all; }
+  const near = cand.filter(k => k !== k0).map(k => [k, Math.hypot(C[k].x - c.x, C[k].y - c.y)]).sort((a, b) => a[1] - b[1]).slice(0, 7).map(a => a[0]);
+  const pick = shuffle(near).slice(0, 2);
+  const far = shuffle(cand.filter(k => k !== k0 && !pick.includes(k) && C[k].c === c.c)); pick.push(far[0] || shuffle(cand.filter(k => k !== k0 && !pick.includes(k)))[0]);
+  return pick;
+}
 function askChoices(){
   const c = C[G.cur];
   /* nelle Isole le trappole sono altre nazioni-isola */
@@ -751,6 +782,7 @@ function answerNome(k){
   hl(G.cur, good ? "ok" : "ko");
   setLabels([{ k:G.cur, cls: good ? "ok" : "ko", sub: contTxt(G.cur) }]);
   const said = k && k[0] === "?" ? k.slice(1) : k ? C[k].n : null;
+  if (G.cb) return cbAfter(good, good ? "" : said ? `Hai risposto ${said}` : "");
   feedback(good, good ? "Giusto! " + C[G.cur].n : "Era " + C[G.cur].n,
     good ? (x.r ? "Ancora una giusta e esce dal ripasso" : x.ok === 1 && !G.ripasso ? (MARI() ? "Nuova acqua imparata" : "Nuova nazione imparata") : "") : (said ? `Hai risposto ${said}. ` : "") + MESSA());
 }
@@ -772,8 +804,9 @@ function answerDove(k, sx, sy){
   /* inquadro la risposta giusta (e quella sbagliata, se vicina) */
   let b = c.b.slice();
   if (!good && k && C[k] && km(C[k].ll, c.ll) < 4000){ const q = C[k].b; b = [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[2]), Math.max(b[3], q[3])]; }
-  feedback(good, good ? "Giusto! " + c.n : "Ecco dov'è " + c.n, good ? (x.r ? "Ancora una giusta e esce dal ripasso" : "") : sub);
   requestAnimationFrame(() => goTo(fitBox(b, .6, 70)));
+  if (G.cb) return cbAfter(good, good ? "" : sub.replace(/\s*L'ho mess. nel ripasso\.?/, ""));
+  feedback(good, good ? "Giusto! " + c.n : "Ecco dov'è " + c.n, good ? (x.r ? "Ancora una giusta e esce dal ripasso" : "") : sub);
 }
 function feedback(good, title, sub){
   $("#ans").innerHTML = `<div class="fb ${good ? "ok" : "ko"}"><span class="ico">${good ? "✓" : "✗"}</span><span class="t"><b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ""}${contPill(G.cur)}</span>
@@ -781,7 +814,8 @@ function feedback(good, title, sub){
   const nx = $("#nx"); if (!matchMedia("(pointer:coarse)").matches) nx.focus();
   if (good){ clearTimeout(G.auto); const i = G.i; G.auto = setTimeout(() => { if (G && G.i === i && G.wait) next(); }, 2000); }
 }
-document.addEventListener("keydown", e => { if (e.key === "Enter" && G && G.wait && document.activeElement?.id !== "ty"){ e.preventDefault(); next(); }
+document.addEventListener("keydown", e => { if (G && G.cb && G.cbs > 0 && G.cbs < 3 && /^[1-4]$/.test(e.key)){ const b = document.querySelectorAll("#ans .opt,#ans .flag")[+e.key - 1]; if (b && !b.disabled) b.click(); return; }
+  if (e.key === "Enter" && G && G.wait && !(G.cb && G.cbs < 3) && document.activeElement?.id !== "ty"){ e.preventDefault(); next(); }
   if (e.key === "Escape"){ if (G) quit(); else if (EX) home(); }
   if (G && !G.wait && G.qmode === "nome" && S.opt.risp === "scelte" && /^[1-4]$/.test(e.key)){ const b = document.querySelectorAll(".opt")[+e.key - 1]; if (b) b.click(); } });
 function finish(){
@@ -792,10 +826,63 @@ function finish(){
     <div class="big">${G.ok}<span style="color:var(--faint);font-weight:500">/${tot}</span></div>
     <p class="muted">${pct}% giuste${G.ripasso ? " nel ripasso" : ""}</p>
     ${wrong.length ? `<p class="muted" style="margin-top:14px">Da ripassare (le trovi nel Ripasso):</p><div class="riplist">${wrong.map(k => `<button onclick="explore('${k}')">${esc(C[k].n)}</button>`).join("")}</div>` : `<p class="muted" style="margin-top:14px">Nessun errore. Niente da aggiungere al ripasso.</p>`}
-    <div class="row">${wrong.length ? `<button class="btn blue grow" onclick="startList(${JSON.stringify(wrong).replace(/"/g, "'")})">Ripassa questi</button>` : ""}<button class="btn grow" onclick="start('${G.mix ? "misto" : G.mode}',${G.ripasso})">Gioca ancora</button><button class="btn grow" onclick="home()">Menu</button></div>`;
+    <div class="row">${wrong.length ? `<button class="btn blue grow" onclick="startList(${JSON.stringify(wrong).replace(/"/g, "'")}${G.cb ? ",true" : ""})">Ripassa questi</button>` : ""}<button class="btn grow" onclick="start('${G.cb ? "cb" : G.mix ? "misto" : G.mode}',${G.ripasso})">Gioca ancora</button><button class="btn grow" onclick="home()">Menu</button></div>`;
   goTo(fitBox(zoneBox(G.zona), .95));
 }
-function startList(list){ G = { mode:"misto", mix:true, ripasso:true, zona:"mondo", list:shuffle(list.slice()), i:-1, ok:0, ko:0, wrong:[], cur:null, wait:false }; document.body.className = "play"; paint(); next(); }
+function startList(list, cb){ G = { mode: cb ? "cb" : "misto", mix:!cb, cb:!!cb, ripasso:!cb, zona:"mondo", list:shuffle(list.slice()), i:-1, ok:0, ko:0, wrong:[], cur:null, wait:false }; document.body.className = "play"; paint(); next(); }
+
+/* ============ capitali e bandiere: nazione (nome o posizione), poi capitale, poi bandiera ============ */
+function cbSteps(){ return `<div class="steps">${[0, 1, 2].map(i => `<i class="${i < G.cbr.length ? (G.cbr[i] ? "y" : "n") : i === G.cbs ? "on" : ""}"></i>`).join("")}</div>`; }
+function cbBar(title){ $("#qbar").innerHTML = `<div class="q"><small>${G.prog}</small><b>${title}</b><div class="bar"><i style="width:${G.i / G.list.length * 100}%"></i></div>${cbSteps()}</div>${exitBtn()}`; }
+function cbMark(kind, k, good){ S[kind] = S[kind] || {}; const x = { ok:0, ko:0, ...(S[kind][k] || {}) }; good ? x.ok++ : x.ko++; x.t = Date.now(); S[kind][k] = x; save(); syncSoon(); }
+/* dopo la prima parte (nome o posizione): un attimo per vedere la risposta, poi la capitale */
+function cbAfter(good, why){
+  good ? G.ok-- : (G.ko--, G.wrong.pop()); /* il punto lo conto alla fine, con capitale e bandiera */
+  G.cbr.push(good); G.why = [why];
+  const n = C[G.cur].n;
+  $("#ans").innerHTML = `<div class="fb ${good ? "ok" : "ko"}"><span class="ico">${good ? "✓" : "✗"}</span><span class="t"><b>${good ? "Giusto! " + esc(n) : (G.qmode === "dove" ? "Ecco dov'è " : "Era ") + esc(n)}</b>${why ? `<span>${esc(why)}</span>` : ""}</span><button class="btn blue" onclick="cbCap()">Avanti</button></div>`;
+  G.cbs = 1; cbBar(G.qmode === "dove" ? `Dov'è <em>${esc(n)}</em>?` : "Che nazione è quella <em>colorata</em>?");
+  clearTimeout(G.auto); const i = G.i; G.auto = setTimeout(() => { if (G && G.i === i && G.cbs === 1 && !G.capOn) cbCap(); }, good ? 900 : 2200);
+}
+function cbCap(){
+  if (!G || G.capOn) return; G.capOn = 1; clearTimeout(G.auto);
+  const k0 = G.cur, opts = shuffle([k0, ...nearPick(k0)]);
+  cbBar(`Qual è la capitale di <em>${esc(C[k0].n)}</em>?`);
+  $("#ans").innerHTML = `<div class="opts">${opts.map(k => `<button class="opt" data-k="${k}" onclick="cbCapAns('${k}')">${esc(CAP[k])}</button>`).join("")}</div>
+    <div class="row"><button class="btn grow" onclick="cbCapAns(null)">Non lo so</button></div>`;
+}
+function cbCapAns(k){
+  if (!G || G.cbs !== 1) return; G.cbs = 2;
+  const good = k === G.cur; G.cbr.push(good); cbMark("cap", G.cur, good);
+  G.why.push(good ? "" : k ? `Hai scelto ${CAP[k]} (capitale di ${C[k].n})` : "");
+  document.querySelectorAll("#ans .opt").forEach(b => { b.disabled = true; if (b.dataset.k === G.cur) b.classList.add("ok"); else if (b.dataset.k === k) b.classList.add("ko"); });
+  const i = G.i; setTimeout(() => { if (G && G.i === i) cbFlag(); }, good ? 650 : 1500);
+}
+function cbFlag(){
+  const k0 = G.cur, opts = shuffle([k0, ...nearPick(k0)]);
+  cbBar(`Qual è la bandiera di <em>${esc(C[k0].n)}</em>?`);
+  $("#ans").innerHTML = `<div class="flags">${opts.map(k => `<button class="flag" data-k="${k}" onclick="cbFlagAns('${k}')" aria-label="Bandiera"><img src="${FLAG(k)}" alt="" draggable="false"></button>`).join("")}</div>
+    <div class="row"><button class="btn grow" onclick="cbFlagAns(null)">Non lo so</button></div>`;
+}
+function cbFlagAns(k){
+  if (!G || G.cbs !== 2) return; G.cbs = 3;
+  const good = k === G.cur; G.cbr.push(good); cbMark("flag", G.cur, good);
+  G.why.push(good ? "" : k ? `Hai scelto quella di ${C[k].n}` : "");
+  document.querySelectorAll("#ans .flag").forEach(b => { b.disabled = true; if (b.dataset.k === G.cur) b.classList.add("ok"); else if (b.dataset.k === k) b.classList.add("ko"); });
+  const i = G.i; setTimeout(() => { if (G && G.i === i) cbEnd(); }, good ? 650 : 1500);
+}
+/* riepilogo della domanda: cosa hai preso e cosa no */
+function cbEnd(){
+  const k = G.cur, c = C[k], [a, b, f] = G.cbr, all = a && b && f;
+  all ? G.ok++ : (G.ko++, G.wrong.push(k)); G.wait = true;
+  const row = (good, label, extra) => `<div><i class="${good ? "y" : "n"}">${good ? "✓" : "✗"}</i><span>${label}${extra ? ` <small>· ${esc(extra)}</small>` : ""}</span></div>`;
+  cbBar(`${esc(c.n)}`);
+  $("#ans").innerHTML = `<div class="fb ${all ? "ok" : "ko"}"><span class="ico">${all ? "✓" : "✗"}</span><span class="t"><b>${all ? "Tutto giusto!" : [a, b, f].filter(Boolean).length + " giuste su 3"}</b>${contPill(k)}</span></div>
+    <div class="cbsum">${row(a, (G.qmode === "dove" ? "Posizione" : "Nazione") + ": <b>" + esc(c.n) + "</b>", G.why[0])}${row(b, "Capitale: <b>" + esc(CAP[k]) + "</b>", G.why[1] || CAP_NOTE[k])}${row(f, `Bandiera: <img src="${FLAG(k)}" alt="">`, G.why[2])}</div>
+    <div class="row"><button class="btn blue grow" id="nx" onclick="next()">${G.i + 1 >= G.list.length ? "Fine" : "Avanti"}</button></div>`;
+  const nx = $("#nx"); if (!matchMedia("(pointer:coarse)").matches) nx.focus();
+  if (all){ clearTimeout(G.auto); const i = G.i; G.auto = setTimeout(() => { if (G && G.i === i && G.cbs === 3) next(); }, 2600); }
+}
 
 /* ============ esplora ============ */
 let EX = null;
@@ -814,7 +901,8 @@ function exPick(k, zoom){
   setLabels([{ k, cls:"sel", sub: contTxt(k) }]);
   $("#excard").hidden = false;
   const pp = c.mar && c.p && c.p.length ? `<div class="muted">${c.ln ? "Attraversa" : "Bagna"}: ${c.p.filter(x => C[x]).map(x => esc(C[x].n)).sort((a, b) => a.localeCompare(b, "it")).join(", ")}</div>` : "";
-  $("#excard").innerHTML = `<b>${esc(c.n)}</b>${contPill(k)}${pp}<div class="muted">${x.ok || x.ko ? `✓ ${x.ok}  ✗ ${x.ko}` : "Mai chiesta"}${x.r ? " · da ripassare" : ""}</div>
+  const cf = !c.mar && CAP[k] ? `<div class="exflag"><img src="${FLAG(k)}" alt="Bandiera"><span class="muted">Capitale: <b style="display:inline;font-size:13px;color:var(--ink)">${esc(CAP[k])}</b></span></div>` : "";
+  $("#excard").innerHTML = `<b>${esc(c.n)}</b>${contPill(k)}${cf}${pp}<div class="muted">${x.ok || x.ko ? `✓ ${x.ok}  ✗ ${x.ko}` : "Mai chiesta"}${x.r ? " · da ripassare" : ""}</div>
     <div class="row"><button class="btn grow" onclick="setRip('${k}',${x.r ? 0 : 1});exPick('${k}')">${x.r ? "Togli dal ripasso" : "Aggiungi al ripasso"}</button></div>`;
   if (zoom) requestAnimationFrame(() => goTo(focusView(k)));
 }
