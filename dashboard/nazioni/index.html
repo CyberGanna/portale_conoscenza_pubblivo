@@ -75,7 +75,7 @@ html.tm-mari .c.nz{fill:#263452;stroke:#5b74a6}
 .rh{fill:none;stroke:transparent;stroke-width:16px;vector-effect:non-scaling-stroke;stroke-linecap:round;pointer-events:none}
 html:not(.tm-mari) .r{stroke:rgba(74,138,232,.5);stroke-width:.6px} html.sat:not(.tm-mari) .r{stroke:rgba(130,195,255,.85);stroke-width:.7px}
 #rlabels{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
-#rlabels svg{position:absolute;inset:0;overflow:visible} #rlabels text{font-size:7px;font-style:italic;font-weight:500;letter-spacing:.03em;fill:#b5d8ff;paint-order:stroke;stroke:rgba(4,14,30,.85);stroke-width:2.2px;stroke-linejoin:round}
+#rlabels svg{position:absolute;inset:0;overflow:visible} #rlabels text{font-style:italic;font-weight:500;letter-spacing:.03em;fill:#b5d8ff;paint-order:stroke;stroke:rgba(4,14,30,.85);stroke-width:var(--rs,2.2px);stroke-linejoin:round}
 html.tm-mari #rlabels{display:none}
 html.tm-mari .r{stroke:#4a8ae8;stroke-width:1.4px} html.tm-mari .rh{pointer-events:stroke}
 html.tm-mari .r.off{stroke:#24324d;stroke-width:1px} html.tm-mari .rh.off{pointer-events:none}
@@ -634,31 +634,34 @@ const rlW = t => { if (RLW[t]) return RLW[t]; if (!rlCtx){ rlCtx = document.crea
   return RLW[t] = rlCtx.measureText(t).width + t.length * .24; };
 function placeRivers(){
   if (rlRaf) return; rlRaf = requestAnimationFrame(() => { rlRaf = 0;
-    const box = $("#rlabels"); if (MARI() || !M || V.k < kMin * 4.5){ box.innerHTML = ""; return; } /* nomi solo dopo un po' di zoom */
+    /* il nome è "stampato" sulla mappa: cresce e rimpicciolisce insieme a lei. Da lontano è minuscolo e lo nascondo */
+    const fs = Math.min(30, 7 * V.k / (kMin * 4.5)), sc = fs / 7;
+    const box = $("#rlabels"); if (MARI() || !M || fs < 4){ box.innerHTML = ""; return; }
     const W = innerWidth, H = innerHeight, used = []; let defs = "", txt = "", n = 0;
     for (const c of MS){ const R0 = c.ln && RPTS[c.k]; if (!R0 || R0.pts.length < 3) continue;
       const [cx, cy] = screenOf(c.x, c.y); if (cx < -60 || cy < -30 || cx > W + 60 || cy > H + 30) continue;
-      const need = rlW(c.n) + 14, P = R0.pts.map(q => screenOf(q[0], q[1]));
+      const need = (rlW(c.n) + 14) * sc, P = R0.pts.map(q => screenOf(q[0], q[1]));
       /* vado avanti e indietro dal centro finché ho spazio per il nome */
       let a = R0.mid, b = R0.mid, la = 0, lb = 0;
       while (a > 0 && la < need / 2 + 2){ la += Math.hypot(P[a][0] - P[a - 1][0], P[a][1] - P[a - 1][1]); a--; }
       while (b < P.length - 1 && lb < need / 2 + 2){ lb += Math.hypot(P[b + 1][0] - P[b][0], P[b + 1][1] - P[b][1]); b++; }
-      if (la + lb < need) continue; /* fiume troppo corto a questo ingrandimento */
+      /* fiume più corto del nome: lo scrivo dritto lungo il fiume, purché non sia minuscolo rispetto al nome */
+      const short = la + lb < need; if (la + lb < need * .3) continue;
       let seg = P.slice(a, b + 1); if (seg[0][0] > seg[seg.length - 1][0]) seg.reverse(); /* da sinistra a destra, così il nome non è al contrario */
-      const xs = seg.map(q => q[0]), ys = seg.map(q => q[1]), r = [Math.min(...xs) - 3, Math.min(...ys) - 9, Math.max(...xs) + 3, Math.max(...ys) + 3];
+      const xs = seg.map(q => q[0]), ys = seg.map(q => q[1]), r = [Math.min(...xs) - 3 * sc, Math.min(...ys) - 9 * sc, Math.max(...xs) + 3 * sc, Math.max(...ys) + 3 * sc];
       if (used.some(u => r[0] < u[2] && r[2] > u[0] && r[1] < u[3] && r[3] > u[1])) continue; used.push(r);
       /* curva ammorbidita: il nome segue l'andamento del fiume, non ogni piccola ansa */
-      let sm = [seg[0]]; for (const q of seg) if (Math.hypot(q[0] - sm[sm.length - 1][0], q[1] - sm[sm.length - 1][1]) > 7) sm.push(q);
+      let sm = [seg[0]]; for (const q of seg) if (Math.hypot(q[0] - sm[sm.length - 1][0], q[1] - sm[sm.length - 1][1]) > 7 * sc) sm.push(q);
       if (sm[sm.length - 1] !== seg[seg.length - 1]) sm.push(seg[seg.length - 1]);
       for (let pass = 0; pass < 8 && sm.length > 3; pass++) sm = sm.map((q, i) => i === 0 || i === sm.length - 1 ? q : [(sm[i - 1][0] + 2 * q[0] + sm[i + 1][0]) / 4, (sm[i - 1][1] + 2 * q[1] + sm[i + 1][1]) / 4]);
       /* se la curva gira troppo le lettere si schiacciano: allora scrivo dritto, nella direzione media del fiume */
       let turn = 0; for (let i = 1; i < sm.length - 1; i++){ const a1 = Math.atan2(sm[i][1] - sm[i - 1][1], sm[i][0] - sm[i - 1][0]), a2 = Math.atan2(sm[i + 1][1] - sm[i][1], sm[i + 1][0] - sm[i][0]); let d = Math.abs(a2 - a1); if (d > Math.PI) d = 2 * Math.PI - d; turn += d; }
-      if (turn > .45){ const p0 = sm[0], p1 = sm[sm.length - 1], mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2; let ang = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]);
-        const half = need / 2 + 4; sm = [[mx - Math.cos(ang) * half, my - Math.sin(ang) * half], [mx + Math.cos(ang) * half, my + Math.sin(ang) * half]]; }
+      if (turn > .45 || short){ const p0 = sm[0], p1 = sm[sm.length - 1], mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2; let ang = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]);
+        const half = need / 2 + 4 * sc; sm = [[mx - Math.cos(ang) * half, my - Math.sin(ang) * half], [mx + Math.cos(ang) * half, my + Math.sin(ang) * half]]; }
       const id = "rp" + n++;
       defs += `<path id="${id}" d="M${sm.map(q => q[0].toFixed(1) + "," + q[1].toFixed(1)).join("L")}"/>`;
-      txt += `<text dy="-2.5"><textPath href="#${id}" startOffset="50%" text-anchor="middle">${esc(c.n)}</textPath></text>`; }
-    box.innerHTML = `<svg width="${W}" height="${H}"><defs>${defs}</defs>${txt}</svg>`; });
+      txt += `<text dy="${(-2.5 * sc).toFixed(1)}"><textPath href="#${id}" startOffset="50%" text-anchor="middle">${esc(c.n)}</textPath></text>`; }
+    box.innerHTML = `<svg width="${W}" height="${H}" style="font-size:${fs.toFixed(2)}px;--rs:${(2.2 * Math.min(sc, 2.5)).toFixed(2)}px"><defs>${defs}</defs>${txt}</svg>`; });
 }
 function placeLabels(){
   placeRivers();
@@ -829,7 +832,6 @@ function feedback(good, title, sub){
   $("#ans").innerHTML = `<div class="fb ${good ? "ok" : "ko"}"><span class="ico">${good ? "✓" : "✗"}</span><span class="t"><b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ""}${contPill(G.cur)}</span>
     <button class="btn blue" id="nx" onclick="next()">${G.i + 1 >= G.list.length ? "Fine" : "Avanti"}</button></div>`;
   const nx = $("#nx"); if (!matchMedia("(pointer:coarse)").matches) nx.focus();
-  if (good){ clearTimeout(G.auto); const i = G.i; G.auto = setTimeout(() => { if (G && G.i === i && G.wait) next(); }, 2000); }
 }
 document.addEventListener("keydown", e => { if (G && G.cb && G.cbs > 0 && G.cbs < 3 && /^[1-4]$/.test(e.key)){ const b = document.querySelectorAll("#ans .opt,#ans .flag")[+e.key - 1]; if (b && !b.disabled) b.click(); return; }
   if (e.key === "Enter" && G && G.wait && !(G.cb && G.cbs < 3) && document.activeElement?.id !== "ty"){ e.preventDefault(); next(); }
@@ -898,7 +900,6 @@ function cbEnd(){
     <div class="cbsum">${row(a, (G.qmode === "dove" ? "Posizione" : "Nazione") + ": <b>" + esc(c.n) + "</b>", G.why[0])}${row(b, "Capitale: <b>" + esc(CAP[k]) + "</b>", G.why[1] || CAP_NOTE[k])}${row(f, `Bandiera: <img src="${FLAG(k)}" alt="">`, G.why[2])}</div>
     <div class="row"><button class="btn blue grow" id="nx" onclick="next()">${G.i + 1 >= G.list.length ? "Fine" : "Avanti"}</button></div>`;
   const nx = $("#nx"); if (!matchMedia("(pointer:coarse)").matches) nx.focus();
-  if (all){ clearTimeout(G.auto); const i = G.i; G.auto = setTimeout(() => { if (G && G.i === i && G.cbs === 3) next(); }, 2600); }
 }
 
 /* ============ esplora ============ */
