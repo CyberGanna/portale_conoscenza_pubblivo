@@ -42,7 +42,7 @@ html.sat .c.tg{fill:rgba(251,191,36,.55)} html.sat .c.ok{fill:rgba(52,211,153,.6
 html.sat.tm-mari .c{fill:rgba(0,0,0,.18);stroke:rgba(255,255,255,.22)} html.sat.tm-mari .c.nz{fill:rgba(255,255,255,.12);stroke:rgba(255,255,255,.7)}
 html.sat.tm-mari .s{fill:rgba(0,0,0,0);stroke:rgba(160,200,255,.35)} html.sat.tm-mari .s.off{fill:rgba(3,6,12,.6)} html.sat.tm-mari .s.hi{fill:rgba(56,130,246,.25)}
 html.sat.tm-mari .s.known{fill:rgba(16,185,129,.38)} html.sat.tm-mari .s.rip{fill:rgba(225,29,72,.42)}
-html.sat.tm-mari .s.tg{fill:rgba(251,191,36,.55)} html.sat.tm-mari .s.ok{fill:rgba(52,211,153,.6)} html.sat.tm-mari .s.ko{fill:rgba(244,63,94,.6)} html.sat.tm-mari .s.sel{fill:rgba(91,155,255,.55)}
+html.sat.tm-mari .s.tg{fill:rgba(251,191,36,.55)} html.sat.tm-mari .s.ok{fill:rgba(52,211,153,.6)} html.sat.tm-mari .s.ko{fill:rgba(244,63,94,.6)} html.sat.tm-mari .s.sel{fill:rgba(236,72,153,.62)}
 @media (hover:hover){ html.sat.tm-mari body.explore .s:not(.sel):not(.tg):not(.ok):not(.ko):hover,html.sat.tm-mari body.dove .s:not(.sel):not(.tg):not(.ok):not(.ko):hover{fill:rgba(255,255,255,.15)} }
 html.sat.tm-mari .r{stroke:#5fb0ff}
 .credit{position:fixed;z-index:1;left:8px;bottom:4px;font-size:9.5px;color:rgba(255,255,255,.45);pointer-events:none}
@@ -80,11 +80,11 @@ html.tm-mari #rlabels{display:none}
 html.tm-mari .r{stroke:#4a8ae8;stroke-width:1.4px} html.tm-mari .rh{pointer-events:stroke}
 html.tm-mari .r.off{stroke:#24324d;stroke-width:1px} html.tm-mari .rh.off{pointer-events:none}
 .r.known{stroke:#2fbf8f} .r.rip{stroke:#e0476b}
-html.tm-mari .r.tg{stroke:var(--target);stroke-width:3.5px} html.tm-mari .r.ok{stroke:var(--ok);stroke-width:3.5px} html.tm-mari .r.ko{stroke:var(--ko);stroke-width:3.5px} html.tm-mari .r.sel{stroke:#93c5fd;stroke-width:3.5px}
+html.tm-mari .r.tg{stroke:var(--target);stroke-width:3.5px} html.tm-mari .r.ok{stroke:var(--ok);stroke-width:3.5px} html.tm-mari .r.ko{stroke:var(--ko);stroke-width:3.5px} html.tm-mari .r.sel{stroke:#ec4899;stroke-width:3.5px}
 @media (hover:hover){ html.tm-mari body.explore .rh:hover + .r,html.tm-mari body.dove .rh:hover + .r{stroke:#9cc3ff} }
 .glow.ln{stroke-width:12px}
 .nsel{width:100%;padding:11px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line-2);color:var(--ink);font:inherit;font-size:14px;-webkit-appearance:none;appearance:none}
-html.tm-mari .s.tg{fill:var(--target);stroke:#fff3c4;stroke-width:1.2px} html.tm-mari .s.ok{fill:var(--ok);stroke:#d1fae5;stroke-width:1.2px} html.tm-mari .s.ko{fill:var(--ko);stroke:#ffe4e6;stroke-width:1.2px} html.tm-mari .s.sel{fill:var(--blue-2);stroke:#dbeafe;stroke-width:1.2px}
+html.tm-mari .s.tg{fill:var(--target);stroke:#fff3c4;stroke-width:1.2px} html.tm-mari .s.ok{fill:var(--ok);stroke:#d1fae5;stroke-width:1.2px} html.tm-mari .s.ko{fill:var(--ko);stroke:#ffe4e6;stroke-width:1.2px} html.tm-mari .s.sel{fill:#ec4899;stroke:#fbcfe8;stroke-width:1.2px}
 .tema{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
 .tema button{padding:10px 8px;border-radius:12px;font-size:13.5px;font-weight:500;color:var(--muted)}
 .tema button.on{background:var(--ink);color:#0a0c12;font-weight:600}
@@ -394,7 +394,7 @@ function setAcqN(v){ S.opt.acqN = v; save(); home(); }
 const acqNations = () => NQ.filter(k => MS.some(c => (c.p || []).includes(k))).sort((a, b) => C[a].n.localeCompare(C[b].n, "it"));
 /* nomi accettati quando li scrivi: per i mari va bene anche senza "Mar", "Golfo di"... (es. "Mediterraneo") */
 const SEA_ALIAS = { "m-mare-caraibico":["caraibi","mar dei caraibi","mare dei caraibi","mar caraibico"], "m-oceano-antartico":["oceano australe","antartico"], "m-mar-glaciale-artico":["oceano artico","artico","oceano glaciale artico"],
-  "m-golfo-del-siam":["golfo di thailandia","golfo della thailandia"], "m-canale-della-manica":["manica"], "m-mar-arabico":["mare arabico","mare arabo"], "m-golfo-persico":["golfo arabico"] };
+  "m-golfo-del-siam":["golfo di thailandia","golfo della thailandia"], "m-canale-della-manica":["manica"], "m-mar-arabico":["mare arabico","mare arabo"], "m-golfo-persico":["golfo arabico"], "m-stretto-di-hormuz":["ormuz","hormuz","stretto di ormuz"] };
 const seaAlias = (n, k) => [...(SEA_ALIAS[k] || []), n.replace(/^(mar|mare|oceano|golfo|baia|canale|stretto|grande baia)( glaciale)? (di |del |dei |degli |delle |della |dell'|d')?/i, "")];
 function setQ(){
   Q = MARI() ? MS.map(c => c.k) : NQ; QS = new Set(Q);
