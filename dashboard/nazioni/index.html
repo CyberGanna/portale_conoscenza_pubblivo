@@ -635,7 +635,7 @@ const rlW = t => { if (RLW[t]) return RLW[t]; if (!rlCtx){ rlCtx = document.crea
 function placeRivers(){
   if (rlRaf) return; rlRaf = requestAnimationFrame(() => { rlRaf = 0;
     /* il nome è "stampato" sulla mappa: cresce e rimpicciolisce insieme a lei. Da lontano è minuscolo e lo nascondo */
-    const fs = Math.min(30, 7 * V.k / (kMin * 4.5)), sc = fs / 7;
+    const fs = Math.min(40, 7 * V.k / (kMin * 9)), sc = fs / 7;
     const box = $("#rlabels"); if (MARI() || !M || fs < 4){ box.innerHTML = ""; return; }
     const W = innerWidth, H = innerHeight, used = []; let defs = "", txt = "", n = 0;
     for (const c of MS){ const R0 = c.ln && RPTS[c.k]; if (!R0 || R0.pts.length < 3) continue;
@@ -719,7 +719,7 @@ function next(){
   G.i++; setLabels([]); paint();
   if (G.i >= G.list.length) return finish();
   G.cur = G.list[G.i]; G.wait = false;
-  G.qmode = G.mix || G.cb ? (Math.random() < .5 ? "nome" : "dove") : G.mode; G.cbs = 0; G.cbr = []; G.capOn = 0;
+  G.qmode = G.mix || G.cb ? (Math.random() < .5 ? "nome" : "dove") : G.mode; G.cbs = 0; G.cbr = []; G.capOn = 0; G.flagOn = 0; G.cbDone = 0;
   document.body.className = "play " + (G.qmode === "dove" ? "dove" : "nome");
   G.mode = G.mix || G.cb ? G.qmode : G.mode;
   showOnly("qbar", "ans");
@@ -834,7 +834,8 @@ function feedback(good, title, sub){
   const nx = $("#nx"); if (!matchMedia("(pointer:coarse)").matches) nx.focus();
 }
 document.addEventListener("keydown", e => { if (G && G.cb && G.cbs > 0 && G.cbs < 3 && /^[1-4]$/.test(e.key)){ const b = document.querySelectorAll("#ans .opt,#ans .flag")[+e.key - 1]; if (b && !b.disabled) b.click(); return; }
-  if (e.key === "Enter" && G && G.wait && !(G.cb && G.cbs < 3) && document.activeElement?.id !== "ty"){ e.preventDefault(); next(); }
+  if (e.key === "Enter" && G && G.cb && G.wait && !G.cbDone){ const b = $("#ans .btn.blue"); if (b){ e.preventDefault(); b.click(); } return; }
+  if (e.key === "Enter" && G && G.wait && document.activeElement?.id !== "ty"){ e.preventDefault(); next(); }
   if (e.key === "Escape"){ if (G) quit(); else if (EX) home(); }
   if (G && !G.wait && G.qmode === "nome" && S.opt.risp === "scelte" && /^[1-4]$/.test(e.key)){ const b = document.querySelectorAll(".opt")[+e.key - 1]; if (b) b.click(); } });
 function finish(){
@@ -854,51 +855,57 @@ function startList(list, cb){ G = { mode: cb ? "cb" : "misto", mix:!cb, cb:!!cb,
 function cbSteps(){ return `<div class="steps">${[0, 1, 2].map(i => `<i class="${i < G.cbr.length ? (G.cbr[i] ? "y" : "n") : i === G.cbs ? "on" : ""}"></i>`).join("")}</div>`; }
 function cbBar(title){ $("#qbar").innerHTML = `<div class="q"><small>${G.prog}</small><b>${title}</b><div class="bar"><i style="width:${G.i / G.list.length * 100}%"></i></div>${cbSteps()}</div>${exitBtn()}`; }
 function cbMark(kind, k, good){ S[kind] = S[kind] || {}; const x = { ok:0, ko:0, ...(S[kind][k] || {}) }; good ? x.ok++ : x.ko++; x.t = Date.now(); S[kind][k] = x; save(); syncSoon(); }
-/* dopo la prima parte (nome o posizione): un attimo per vedere la risposta, poi la capitale */
+/* dopo la prima parte (nome o posizione): la risposta resta finché non premi Avanti, poi la capitale */
 function cbAfter(good, why){
   good ? G.ok-- : (G.ko--, G.wrong.pop()); /* il punto lo conto alla fine, con capitale e bandiera */
   G.cbr.push(good); G.why = [why];
   const n = C[G.cur].n;
   $("#ans").innerHTML = `<div class="fb ${good ? "ok" : "ko"}"><span class="ico">${good ? "✓" : "✗"}</span><span class="t"><b>${good ? "Giusto! " + esc(n) : (G.qmode === "dove" ? "Ecco dov'è " : "Era ") + esc(n)}</b>${why ? `<span>${esc(why)}</span>` : ""}</span><button class="btn blue" onclick="cbCap()">Avanti</button></div>`;
   G.cbs = 1; cbBar(G.qmode === "dove" ? `Dov'è <em>${esc(n)}</em>?` : "Che nazione è quella <em>colorata</em>?");
-  clearTimeout(G.auto); const i = G.i; G.auto = setTimeout(() => { if (G && G.i === i && G.cbs === 1 && !G.capOn) cbCap(); }, good ? 900 : 2200);
+  clearTimeout(G.auto); G.t0 = performance.now(); /* niente passaggio automatico: si va avanti solo col pulsante */
 }
+/* un tocco arrivato appena dopo il cambio di schermata (era diretto al pulsante di prima) non vale come risposta */
+const cbFresh = () => performance.now() - (G.t0 || 0) < 450;
 function cbCap(){
-  if (!G || G.capOn) return; G.capOn = 1; clearTimeout(G.auto);
+  if (!G || G.capOn || cbFresh()) return; G.capOn = 1; clearTimeout(G.auto); G.t0 = performance.now();
   const k0 = G.cur, opts = shuffle([k0, ...nearPick(k0)]);
   cbBar(`Qual è la capitale di <em>${esc(C[k0].n)}</em>?`);
   $("#ans").innerHTML = `<div class="opts">${opts.map(k => `<button class="opt" data-k="${k}" onclick="cbCapAns('${k}')">${esc(CAP[k])}</button>`).join("")}</div>
     <div class="row"><button class="btn grow" onclick="cbCapAns(null)">Non lo so</button></div>`;
 }
 function cbCapAns(k){
-  if (!G || G.cbs !== 1) return; G.cbs = 2;
+  if (!G || G.cbs !== 1 || !G.capOn || cbFresh()) return; G.cbs = 2;
   const good = k === G.cur; G.cbr.push(good); cbMark("cap", G.cur, good);
   G.why.push(good ? "" : k ? `Hai scelto ${CAP[k]} (capitale di ${C[k].n})` : "");
   document.querySelectorAll("#ans .opt").forEach(b => { b.disabled = true; if (b.dataset.k === G.cur) b.classList.add("ok"); else if (b.dataset.k === k) b.classList.add("ko"); });
-  const i = G.i; setTimeout(() => { if (G && G.i === i) cbFlag(); }, good ? 650 : 1500);
+  cbBar(`Qual è la capitale di <em>${esc(C[G.cur].n)}</em>?`); cbNext("cbFlag()");
 }
+/* dopo capitale o bandiera: la risposta resta lì finché non premi Avanti */
+function cbNext(fn){ const r = $("#ans .row"); if (r) r.innerHTML = `<button class="btn blue grow" onclick="${fn}">Avanti</button>`; G.t0 = performance.now(); }
 function cbFlag(){
+  if (!G || G.cbs !== 2 || G.flagOn || cbFresh()) return; G.flagOn = 1; G.t0 = performance.now();
   const k0 = G.cur, opts = shuffle([k0, ...nearPick(k0)]);
   cbBar(`Qual è la bandiera di <em>${esc(C[k0].n)}</em>?`);
   $("#ans").innerHTML = `<div class="flags">${opts.map(k => `<button class="flag" data-k="${k}" onclick="cbFlagAns('${k}')" aria-label="Bandiera"><img src="${FLAG(k)}" alt="" draggable="false"></button>`).join("")}</div>
     <div class="row"><button class="btn grow" onclick="cbFlagAns(null)">Non lo so</button></div>`;
 }
 function cbFlagAns(k){
-  if (!G || G.cbs !== 2) return; G.cbs = 3;
+  if (!G || G.cbs !== 2 || !G.flagOn || cbFresh()) return; G.cbs = 3;
   const good = k === G.cur; G.cbr.push(good); cbMark("flag", G.cur, good);
   G.why.push(good ? "" : k ? `Hai scelto quella di ${C[k].n}` : "");
   document.querySelectorAll("#ans .flag").forEach(b => { b.disabled = true; if (b.dataset.k === G.cur) b.classList.add("ok"); else if (b.dataset.k === k) b.classList.add("ko"); });
-  const i = G.i; setTimeout(() => { if (G && G.i === i) cbEnd(); }, good ? 650 : 1500);
+  cbBar(`Qual è la bandiera di <em>${esc(C[G.cur].n)}</em>?`); cbNext("cbEnd()");
 }
 /* riepilogo della domanda: cosa hai preso e cosa no */
 function cbEnd(){
+  if (!G || G.cbs !== 3 || G.cbDone || cbFresh()) return; G.cbDone = 1; G.t0 = performance.now();
   const k = G.cur, c = C[k], [a, b, f] = G.cbr, all = a && b && f;
   all ? G.ok++ : (G.ko++, G.wrong.push(k)); G.wait = true;
   const row = (good, label, extra) => `<div><i class="${good ? "y" : "n"}">${good ? "✓" : "✗"}</i><span>${label}${extra ? ` <small>· ${esc(extra)}</small>` : ""}</span></div>`;
   cbBar(`${esc(c.n)}`);
   $("#ans").innerHTML = `<div class="fb ${all ? "ok" : "ko"}"><span class="ico">${all ? "✓" : "✗"}</span><span class="t"><b>${all ? "Tutto giusto!" : [a, b, f].filter(Boolean).length + " giuste su 3"}</b>${contPill(k)}</span></div>
     <div class="cbsum">${row(a, (G.qmode === "dove" ? "Posizione" : "Nazione") + ": <b>" + esc(c.n) + "</b>", G.why[0])}${row(b, "Capitale: <b>" + esc(CAP[k]) + "</b>", G.why[1] || CAP_NOTE[k])}${row(f, `Bandiera: <img src="${FLAG(k)}" alt="">`, G.why[2])}</div>
-    <div class="row"><button class="btn blue grow" id="nx" onclick="next()">${G.i + 1 >= G.list.length ? "Fine" : "Avanti"}</button></div>`;
+    <div class="row"><button class="btn blue grow" id="nx" onclick="if (!cbFresh()) next()">${G.i + 1 >= G.list.length ? "Fine" : "Avanti"}</button></div>`;
   const nx = $("#nx"); if (!matchMedia("(pointer:coarse)").matches) nx.focus();
 }
 
