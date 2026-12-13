@@ -76,7 +76,7 @@ html.tm-mari .c.nz{fill:#263452;stroke:#5b74a6}
 html:not(.tm-mari) .r{stroke:rgba(74,138,232,.5);stroke-width:.6px} html.sat:not(.tm-mari) .r{stroke:rgba(130,195,255,.85);stroke-width:.7px}
 #rlabels{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
 #rlabels svg{position:absolute;inset:0;overflow:visible} #rlabels text{font-style:italic;font-weight:500;letter-spacing:.03em;fill:#b5d8ff;paint-order:stroke;stroke:rgba(4,14,30,.85);stroke-width:var(--rs,2.2px);stroke-linejoin:round}
-html.tm-mari #rlabels{display:none}
+html.tm-mari #rlabels{display:none} html.nofiumi:not(.tm-mari) #rivers,html.nofiumi:not(.tm-mari) #rlabels{display:none} #fiumibtn.off{opacity:.45}
 html.tm-mari .r{stroke:#4a8ae8;stroke-width:1.4px} html.tm-mari .rh{pointer-events:stroke}
 html.tm-mari .r.off{stroke:#24324d;stroke-width:1px} html.tm-mari .rh.off{pointer-events:none}
 .r.known{stroke:#2fbf8f} .r.rip{stroke:#e0476b}
@@ -235,7 +235,7 @@ html.tm-mari .s.tg{fill:var(--target);stroke:#fff3c4;stroke-width:1.2px} html.tm
 <div class="credit" id="credit" hidden>Immagini: NASA Blue Marble</div><div id="map"><canvas id="sat" hidden></canvas><svg id="svg" aria-label="Mappa del mondo"><g id="world"></g></svg></div>
 <div id="rlabels"></div><div id="labels"></div>
 <div id="tip"></div>
-<div class="zoom"><button id="satbtn" onclick="setSat(!SAT.on)" aria-label="Cambia vista" title="Satellite / mappa">🛰️</button>
+<div class="zoom"><button id="satbtn" onclick="setSat(!SAT.on)" aria-label="Cambia vista" title="Satellite / mappa">🛰️</button><button id="fiumibtn" onclick="setFiumi(!!S.opt.noRiv)" aria-label="Mostra o nascondi i fiumi" title="Fiumi sì / no">🏞️</button>
   <button onclick="zoomBy(1.6)" aria-label="Ingrandisci">+</button>
   <button onclick="zoomBy(1/1.6)" aria-label="Rimpicciolisci">−</button>
   <button onclick="reframe()" aria-label="Inquadra"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
@@ -290,6 +290,14 @@ const NE_YMAX = (p => p * (1.007226 + p * p * (0.015085 + p ** 4 * (-0.044475 + 
 const SAT = { on:false, base:null, det:null, want:null, t:null, raf:0, busy:false, fail:0 };
 function loadImg(src, cors){ return new Promise((ok, ko) => { const im = new Image(); if (cors) im.crossOrigin = "anonymous"; im.onload = () => ok(im); im.onerror = ko; im.src = src; }); }
 function pixels(im){ const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext("2d"); x.drawImage(im, 0, 0); return { w:c.width, h:c.height, d:x.getImageData(0, 0, c.width, c.height).data }; }
+/* fiumi sulla carta (tema Nazioni): si possono nascondere */
+function setFiumi(on){
+  S.opt.noRiv = on ? 0 : 1; save();
+  document.documentElement.classList.toggle("nofiumi", !on);
+  const b = $("#fiumibtn"); if (b){ b.classList.toggle("off", !on); b.hidden = MARI(); }
+  if (on && typeof placeRivers === "function") placeRivers();
+  if (!G && !EX && $("#home") && !$("#home").hidden) home();
+}
 async function setSat(on){
   S.opt.sat = on ? 1 : 0; save(); SAT.on = on;
   const b = $("#satbtn"); if (b) b.textContent = on ? "🗺️" : "🛰️";
@@ -402,7 +410,7 @@ function setQ(){
   NAMEIDX = Q.map(k => { const c = C[k]; return { k, a:[...new Set([c.n, c.en, c.en2, ...(c.mar && !c.ln ? seaAlias(c.n, k) : []), ...(c.al || []), ...(c.ln ? ["fiume " + c.n] : []), ...(ALIAS[k] || [])].filter(Boolean).map(norm))] }; });
   document.documentElement.classList.toggle("tm-mari", MARI());
 }
-function setTema(t){ S.opt.tema = t; save(); setQ(); home(); }
+function setTema(t){ S.opt.tema = t; save(); setQ(); home(); const b = $("#fiumibtn"); if (b) b.hidden = MARI(); }
 const MESSA = () => !MARI() ? "L'ho messa nel ripasso" : G && G.cur && C[G.cur].t === "Baia" ? "L'ho messa nel ripasso" : "L'ho messo nel ripasso";
 const zonaNow = () => MARI() ? "acqua|" + (S.opt.acq || "tutto") + "|" + (S.opt.acqN || "") : S.opt.zona;
 
@@ -637,7 +645,7 @@ function placeRivers(){
   if (rlRaf) return; rlRaf = requestAnimationFrame(() => { rlRaf = 0;
     /* il nome è "stampato" sulla mappa: cresce e rimpicciolisce insieme a lei. Da lontano è minuscolo e lo nascondo */
     const fs = Math.min(40, 7 * V.k / (kMin * 9)), sc = fs / 7;
-    const box = $("#rlabels"); if (MARI() || !M || fs < 4){ box.innerHTML = ""; return; }
+    const box = $("#rlabels"); if (MARI() || !M || fs < 4 || S.opt.noRiv){ box.innerHTML = ""; return; }
     const W = innerWidth, H = innerHeight, used = []; let defs = "", txt = "", n = 0;
     for (const c of MS){ const R0 = c.ln && RPTS[c.k]; if (!R0 || R0.pts.length < 3) continue;
       const [cx, cy] = screenOf(c.x, c.y); if (cx < -60 || cy < -30 || cx > W + 60 || cy > H + 30) continue;
@@ -693,7 +701,7 @@ function home(){
     ${mari ? `<div class="sec"><h3>Cosa</h3><div class="chips">${Object.entries(ACQ).map(([k, t]) => `<button class="chip ${(k === "tutto" ? (S.opt.acq || "tutto") === "tutto" : (S.opt.acq || "").split(",").includes(k)) ? "on" : ""}" onclick="togAcq('${k}')">${t}</button>`).join("")}</div></div>
     <div class="sec"><h3>Nazione</h3><select class="nsel" onchange="setAcqN(this.value)"><option value="">🌍 Tutto il mondo</option>${acqNations().map(k => `<option value="${k}" ${S.opt.acqN === k ? "selected" : ""}>${esc(C[k].n)}</option>`).join("")}</select><p class="muted" style="margin-top:8px">${S.opt.acqN ? "Solo i mari che la bagnano e i fiumi che la attraversano." : "Scegli una nazione per avere solo i suoi mari e i suoi fiumi."}${inz.length ? "" : " Con questa scelta non c'è niente: prova a mettere Tutto."}</p></div>` : ""}
     ${mari ? "" : `<div class="sec"><h3>Zona</h3><div class="chips">${Object.entries(ZONE).map(([k, t]) => `<button class="chip ${(k === "mondo" ? z === "mondo" : z.split("+").includes(k)) ? "on" : ""}" onclick="togZona('${k}')">${t}</button>`).join("")}</div><p class="muted" style="margin-top:8px">Puoi sceglierne più di una insieme.</p></div>`}
-    <div class="sec"><h3>Vista</h3><div class="chips"><button class="chip ${SAT.on ? "on" : ""}" onclick="setSat(true)">🛰️ Satellite</button><button class="chip ${SAT.on ? "" : "on"}" onclick="setSat(false)">🗺️ Mappa scura</button></div></div>
+    <div class="sec"><h3>Vista</h3><div class="chips"><button class="chip ${SAT.on ? "on" : ""}" onclick="setSat(true)">🛰️ Satellite</button><button class="chip ${SAT.on ? "" : "on"}" onclick="setSat(false)">🗺️ Mappa scura</button></div>${mari ? "" : `<div class="chips" style="margin-top:8px"><button class="chip ${S.opt.noRiv ? "" : "on"}" onclick="setFiumi(true)">🏞️ Con i fiumi</button><button class="chip ${S.opt.noRiv ? "on" : ""}" onclick="setFiumi(false)">Senza fiumi</button></div>`}</div>
     <div class="sec"><h3>Domande per partita</h3><div class="chips">${[10, 20, 50, 0].map(n => `<button class="chip ${S.opt.n === n ? "on" : ""}" onclick="opt('n',${n})">${n || "Tutte (" + inz.length + ")"}</button>`).join("")}</div></div>
     <div class="sec"><h3>Come rispondo a "${mari ? "Come si chiama?" : "Che nazione è?"}"</h3><div class="chips"><button class="chip ${S.opt.risp === "scelte" ? "on" : ""}" onclick="opt('risp','scelte')">Scelgo tra 4</button><button class="chip ${S.opt.risp === "scrivo" ? "on" : ""}" onclick="opt('risp','scrivo')">La scrivo io</button></div></div>
     ${rip.length ? `<div class="sec"><h3>Da ripassare (${rip.length})</h3><div class="riplist">${rip.sort((a, b) => C[a].n.localeCompare(C[b].n, "it")).map(k => `<button onclick="explore('${k}')">${esc(C[k].n)}</button>`).join("")}</div></div>` : ""}
@@ -1000,6 +1008,7 @@ addEventListener("resize", () => { if (!M) return; if (!G && !EX) goTo(fitBox(zo
   kMin = Math.min(innerWidth / M.W, innerHeight / M.H) * .6; kMax = kMin * 400;
   Object.assign(V, fitBox([0, 0, M.W, M.H], .95)); apply();
   home(); syncSoon(400);
+  setFiumi(!S.opt.noRiv);
   if (S.opt.sat !== 0) setSat(true); /* la vista satellite parte accesa (si spegne con il tasto in alto) */
 })();
 </script>
