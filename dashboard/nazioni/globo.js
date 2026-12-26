@@ -126,7 +126,7 @@ void main(){ vec4 c=texelFetch(uPal,ivec2(int(aI+.5),1),0); float w=texelFetch(u
   if(v==4) s=1.; if(v==5) s=1.; if(v==3) s=-1.;
   vec4 a=prj(aA), b=prj(aB); vec2 pa=a.xy/a.w*uS*.5, pb=b.xy/b.w*uS*.5, d=pb-pa; float l=length(d); d=l>1e-5?d/l:vec2(1.,0.);
   float hw=w*.5+.75/uDpr; vec4 q=e?b:a; vec2 off=vec2(-d.y,d.x)*s*hw+d*(e?1.:-1.)*w*.3;
-  vC=c; vF=e?face(aB):face(aA); c.a*=clamp(vF/(.13*(length(uE)-1.)),0.,1.); vC=c; /* i confini sfumano verso il bordo del globo */ vD=s*hw; vW=w*.5; q.xy+=off/uS*2.*q.w;
+  vF=e?face(aB):face(aA); vC=vec4(c.rgb,c.a*clamp(vF/(.13*(length(uE)-1.)),0.,1.)); /* i confini sfumano verso il bordo del globo */ vD=s*hw; vW=w*.5; q.xy+=off/uS*2.*q.w;
   gl_Position=c.a<.004?vec4(2.,2.,2.,1.):q; }`;
   const FS_L = `#version 300 es
 precision highp float; in vec4 vC; in float vF,vD,vW; uniform float uDpr; out vec4 o;
