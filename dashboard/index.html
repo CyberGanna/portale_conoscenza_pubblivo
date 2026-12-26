@@ -2923,9 +2923,10 @@ async function portalVer(reload){
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && document.getElementById("portal-host")) portalVer(true); });
 addEventListener("resize", () => portalSync());
+for (const t of ["transitionend", "animationend"]) addEventListener(t, e => { if (e.target && (e.target.id === "sheet" || e.target.querySelector?.(".portal-slot"))) portalSync(); }, true); /* a fine scorrimento la pagina incorporata torna esatta al suo posto */
 addEventListener("scroll", () => portalSync(), true);
 if (window.visualViewport){ const f = () => { if (document.documentElement.classList.contains("in-portal")) portalSync(); }; visualViewport.addEventListener("resize", f); visualViewport.addEventListener("scroll", f); }
-function after(id, root, opt){ portalSync(); [0, 120, 340].forEach(t => setTimeout(portalSync, t)); if (id === "calendario"){ gcLoad(false); if (GC.form) setTimeout(() => root.querySelector("#gc-t")?.focus(), 200); } if (id === "cervello"){ if (BR.tab === "grafo"){ requestAnimationFrame(brGraph); setTimeout(() => brSuggest(false), 400); } brLoad(false); } if (id === "collegamenti" && opt.add) setTimeout(() => root.querySelector("#ln-n")?.focus(), 300); }
+function after(id, root, opt){ portalSync(); [0, 120, 340, 800, 1600, 3000].forEach(t => setTimeout(portalSync, t)); if (id === "calendario"){ gcLoad(false); if (GC.form) setTimeout(() => root.querySelector("#gc-t")?.focus(), 200); } if (id === "cervello"){ if (BR.tab === "grafo"){ requestAnimationFrame(brGraph); setTimeout(() => brSuggest(false), 400); } brLoad(false); } if (id === "collegamenti" && opt.add) setTimeout(() => root.querySelector("#ln-n")?.focus(), 300); }
 
 /* ---------------- SECONDO CERVELLO ----------------
    Archivio in stile Obsidian: file Markdown nella cartella cervello/ della repository privata
@@ -3994,7 +3995,7 @@ document.addEventListener("visibilitychange", () => document.hidden ? Sound.paus
 paintMusic(); paintLang();
 /* aggiornamenti dell'app: su iPhone l'app aperta dall'icona resta in memoria con il codice vecchio.
    Quando torna in primo piano controllo se c'è una versione nuova e, appena è pronta, ricarico da solo. */
-const APP_V = "152";
+const APP_V = "153";
 let swReg = null, bootAt = Date.now();
 if ("serviceWorker" in navigator){
   const hadCtl = !!navigator.serviceWorker.controller;

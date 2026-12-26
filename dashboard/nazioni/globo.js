@@ -63,9 +63,12 @@ float face(vec3 p){ return p.x*uE.x+p.y*uE.y*BA*BA+p.z*uE.z-1.; }
   const FS_G = COMMON + `
 uniform sampler2D uT; uniform float uSat,uDpr,uK,uGrat; out vec4 o;
 const float PI=3.14159265359, E2=${E2.toFixed(9)};
-float h3(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
-vec3 stars(vec3 d){ vec3 c=vec3(0.); for(int i=0;i<2;i++){ float s=i==0?46.:95.; vec3 q=d*s, f=floor(q), r=fract(q)-.5; float h=h3(f+float(i)*7.);
-    if(h>.955){ vec3 j=vec3(h3(f+3.),h3(f+5.),h3(f+9.))-.5; float m=smoothstep(i==0?.11:.15,.0,length(r-j*.6)); c+=m*mix(vec3(.65,.78,1.),vec3(1.,.93,.82),h3(f+11.))*(i==0?.85:.4)*(.35+.65*h3(f+13.)); } }
+float h3(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+/* stelle: puntini nitidi in pixel, uguali su ogni schermo; poche grandi con un filo di alone, molte piccole */
+vec3 stars(vec3 d){ vec3 c=vec3(0.); for(int i=0;i<3;i++){ float s=i==0?26.:i==1?52.:96.; vec3 f=floor(d*s), g=f+200.+float(i)*37.;
+    if(h3(g)>(i==0?.94:.93)){ vec3 t=normalize(f+.5+(vec3(h3(g+3.),h3(g+5.),h3(g+9.))-.5)*.7); if(any(notEqual(floor(t*s),f))) continue;
+      float l=length(d-t)*uF, z=i==0?1.5:i==1?1.05:.75, m=1.-smoothstep(z*.35,z*1.25,l);
+      c+=(m+(i==0?.2*exp(-l*l/12.):0.))*mix(vec3(.72,.83,1.),vec3(1.,.94,.84),h3(g+11.))*(i==0?1.:i==1?.9:.75)*(.35+.65*h3(g+13.)); } }
   return c; }
 vec3 tx(vec2 uv,vec2 gx,vec2 gy){
   vec2 sz=vec2(textureSize(uT,0)); float mag=max(length(gx*sz),length(gy*sz));
@@ -85,8 +88,8 @@ void main(){
   float D=length(uE), fw=max(fwidth(m),1e-6);
   vec3 L=normalize(uN*.78-uR*.5+uU*.55);
   float side=.5+.5*dot(normalize(uR*(px.x-uC.x)-uU*(px.y-uC.y)+1e-5),normalize(-uR*.6+uU*.65));
-  vec3 bg=vec3(.012,.018,.036)+stars(d)*.9;
-  float g=exp(-max(out_,0.)*26.)*.75+exp(-max(out_,0.)*7.)*.2;
+  vec3 bg=stars(d);
+  float g=exp(-max(out_,0.)*34.)*.7+exp(-max(out_,0.)*13.)*.1;
   bg+=vec3(.2,.5,1.)*g*mix(.35,1.05,side);
   float t=(-b-sqrt(max(dis,0.)))/A; vec3 P=uE+d*t; if(dis<0.) P=(e+q*(-b/A))/(m*S);
   vec3 n=normalize(P*vec3(1.,BA*BA,1.));
@@ -94,16 +97,18 @@ void main(){
   float u1=lon/(2.*PI)+.5, u2=fract(u1+.5)-.5; vec2 uvA=vec2(u1,.5-lat/PI);
   vec2 gx=vec2(dFdx(u1),dFdx(uvA.y)), gy=vec2(dFdy(u1),dFdy(uvA.y)), hx=vec2(dFdx(u2),dFdy(u2));
   if(abs(gx.x)+abs(gy.x)>abs(hx.x)+abs(hx.y)){ gx.x=hx.x; gy.x=hx.y; }
-  vec3 dark=vec3(.035,.068,.13), col=dark;
-  if(uSat>0.) col=mix(dark,tx(uvA,gx,gy)*1.06,uSat);
+  vec3 dark=vec3(.012,.035,.085), col=dark; float sea=1.;
+  if(uSat>0.){ vec3 c0=tx(uvA,gx,gy)*1.06; sea=smoothstep(.03,.2,c0.b-max(c0.r,c0.g)*.95);
+    /* mare blu notte: la foto resta sotto, così i bassi fondali si leggono ancora */
+    c0=mix(c0,vec3(.008,.062,.19)+c0*vec3(.02,.09,.1),sea); col=mix(dark,c0,uSat); }
   /* reticolo ogni 15 gradi */
   vec2 gr=vec2(lon,lat)*12./PI, w=vec2(12./PI*length(vec2(gx.x,gy.x))*2.*PI,12./PI*length(vec2(gx.y,gy.y))*PI);
   vec2 ln=1.-smoothstep(vec2(0.),w*1.1,abs(fract(gr-.5)-.5)); col+=vec3(.55,.75,1.)*max(ln.x*step(abs(lat),1.45),ln.y)*uGrat;
   float mu=max(dot(n,-d),0.), li=dot(n,L), far=clamp((D-1.)*.9,0.,1.);
   col*=mix(1.,.5+.62*smoothstep(-.35,.95,li),far);
   /* riflesso morbido del sole sul mare */
-  float sea=smoothstep(.02,.16,col.b-max(col.r,col.g)*.92); vec3 hv=normalize(L-d); col+=vec3(.75,.88,1.)*pow(max(dot(n,hv),0.),38.)*.17*sea*far;
-  float fr=pow(1.-mu,3.2); col=mix(col,vec3(.36,.65,1.)*mix(.55,1.1,side),fr*.72*far);
+  vec3 hv=normalize(L-d); col+=vec3(.75,.88,1.)*pow(max(dot(n,hv),0.),38.)*.08*sea*far;
+  float fr=pow(1.-mu,3.2); col=mix(col,vec3(.36,.65,1.)*mix(.55,1.1,side),fr*.6*far);
   float cov=b>0.?0.:clamp(.5-out_/fw,0.,1.);
   o=vec4(mix(bg,col,cov),1.); }`;
   const VS_F = COMMON + PROJ + `
