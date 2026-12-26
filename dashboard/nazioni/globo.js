@@ -99,8 +99,8 @@ void main(){
   if(abs(gx.x)+abs(gy.x)>abs(hx.x)+abs(hx.y)){ gx.x=hx.x; gy.x=hx.y; }
   vec3 dark=vec3(.012,.035,.085), col=dark; float sea=1.;
   if(uSat>0.){ vec3 c0=tx(uvA,gx,gy)*1.06; sea=smoothstep(.03,.2,c0.b-max(c0.r,c0.g)*.95);
-    /* mare blu notte: la foto resta sotto, così i bassi fondali si leggono ancora */
-    c0=mix(c0,vec3(.008,.062,.19)+c0*vec3(.02,.09,.1),sea); col=mix(dark,c0,uSat); }
+    /* mare un po' più scuro della foto, con i bassi fondali che si leggono ancora */
+    c0=mix(c0,vec3(.004,.03,.09)+c0*vec3(.3,.54,.6),sea); col=mix(dark,c0,uSat); }
   /* reticolo ogni 15 gradi */
   vec2 gr=vec2(lon,lat)*12./PI, w=vec2(12./PI*length(vec2(gx.x,gy.x))*2.*PI,12./PI*length(vec2(gx.y,gy.y))*PI);
   vec2 ln=1.-smoothstep(vec2(0.),w*1.1,abs(fract(gr-.5)-.5)); col+=vec3(.55,.75,1.)*max(ln.x*step(abs(lat),1.45),ln.y)*uGrat;
