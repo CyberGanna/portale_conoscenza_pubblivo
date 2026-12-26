@@ -127,22 +127,25 @@ h2{font-size:15px;font-weight:600;letter-spacing:-.01em;margin-bottom:11px;displ
 #end{position:fixed;z-index:7;left:50%;bottom:calc(20px + var(--safe-b));transform:translateX(-50%);width:min(580px,calc(100% - 40px));max-height:calc(100% - 40px);overflow-y:auto;border-radius:26px;padding:24px} #end .hero{justify-content:space-between} #end h3{font-size:20px;font-weight:600;letter-spacing:-.025em} #end .riplist{margin-top:10px} #end .row{margin-top:20px;flex-wrap:wrap}
 body.home.panel #credit{right:10px}
 
-@media (min-width:901px){ body.explore #excard{left:auto;right:86px;transform:none;bottom:28px} }
-@media (max-width:900px){
+body.explore #excard{left:auto;right:86px;transform:none;bottom:28px}
+@media (max-width:1000px){ #home{width:340px} body.explore #excard{max-width:calc(100% - 466px)} .phead{padding:18px 16px 0} .pbody{padding:16px 16px 20px} .phead h1{font-size:20px} }
+@media (max-height:520px){ .tools{flex-direction:row;align-items:center} body.explore #excard{right:142px;max-width:calc(100% - 598px)} }
+@media (max-height:520px) and (max-width:1000px){ body.explore #excard{max-width:calc(100% - 522px)} } /* finestra bassa: due colonne, così nessun tasto esce dallo schermo */
+@media (max-width:900px) and (orientation:portrait),(max-width:640px){
+  body.explore #excard{left:50%;right:auto;transform:translateX(-50%);max-width:none}
   .glass{background:rgba(0,0,0,.92);backdrop-filter:none;-webkit-backdrop-filter:none} /* sul telefono niente sfocatura: il globo resta fluido */
-  #home{left:0;right:0;top:auto;bottom:0;width:auto;height:58%;border-radius:24px 24px 0 0;border-width:1px 0 0;transition:height .45s var(--ease)} #home.up{height:calc(100% - 26px - var(--safe-t))}
+  #home{left:0;right:0;top:auto;bottom:0;width:auto;height:min(58%,calc(100% - 206px));min-height:230px;border-radius:24px 24px 0 0;border-width:1px 0 0;transition:height .45s var(--ease)} #home.up{height:calc(100% - 26px - var(--safe-t))}
   .grab{display:block;width:100%;height:22px;flex:none;position:relative;touch-action:none} .grab::after{content:"";position:absolute;left:50%;top:9px;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:rgba(190,212,255,.32)}
   .phead{padding:2px 18px 0} .phead h1{font-size:21px} .seg button{padding:7px 11px}
   .pbody{padding:16px 18px 20px;gap:22px;order:2}
   nav.tabs{order:3;border-bottom:0;border-top:1px solid var(--line);padding:4px 10px calc(4px + var(--safe-b));background:#000} nav.tabs button{padding:7px 4px 6px} nav.tabs button.on{color:var(--sky)} nav.tabs button.on::after{display:none}
   .zones{display:flex;overflow-x:auto;margin:0 -18px;padding:0 18px;scrollbar-width:none} .zones::-webkit-scrollbar{display:none} .zone{flex:none;min-width:118px} .zone span{gap:14px}
-  .tools{right:10px;top:calc(12px + var(--safe-t));transform:none;gap:8px} .tools button{width:44px;height:44px} body.play .tools,body.exsel .tools{top:calc(118px + var(--safe-t))} body.exsel .tools{top:calc(12px + var(--safe-t))} .tools .z{display:none}
+  .tools{right:10px;top:calc(12px + var(--safe-t));transform:none;gap:8px;flex-direction:row-reverse;align-items:flex-start} body.up .tools{visibility:hidden} .tools button{width:44px;height:44px} body.play .tools,body.exsel .tools{top:calc(118px + var(--safe-t))} body.exsel .tools{top:calc(12px + var(--safe-t))} .tools .z{display:none}
   #qbar{top:calc(10px + var(--safe-t));width:calc(100% - 20px);padding:11px 11px 12px 16px;border-radius:19px} #qbar .q b{font-size:18px}
   #ans,#excard,#end{bottom:calc(10px + var(--safe-b));width:calc(100% - 20px);border-radius:20px} #ans{padding:11px} .opt{font-size:14px;min-height:48px;padding:9px 10px} .flag img{height:60px} .facts div{grid-template-columns:88px 1fr}
   #credit{left:10px;right:auto;bottom:auto;top:calc(5px + var(--safe-t));font-size:9.5px}
 }
-@media (max-width:900px) and (min-width:600px){ .cards{grid-template-columns:repeat(2,1fr)} }
-@media (max-height:560px) and (max-width:900px){ #home{height:66%} }
+@media (max-width:900px) and (min-width:600px) and (orientation:portrait){ .cards{grid-template-columns:repeat(2,1fr)} }
 #load{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:var(--bg);color:var(--muted);font-size:13px;transition:opacity .7s} #load.go{opacity:0;pointer-events:none}
 @media (prefers-reduced-motion:reduce){ *{transition:none!important} }
 </style>
@@ -157,7 +160,7 @@ body.home.panel #credit{right:10px}
 <div id="end" class="glass" hidden></div>
 <div id="excard" class="glass" hidden></div>
 <div id="load">Carico la Terra…</div>
-<script src="globo.js?v=154"></script>
+<script src="globo.js?v=155"></script>
 <script>
 "use strict";
 /* ============ dati ============ */
@@ -271,7 +274,7 @@ function togZona(k){
 /* ============ globo: coordinate, stili e inquadrature ============ */
 const V = GL3.V, mapEl = $("#map"), over = $("#over"), octx = over.getContext("2d");
 let kMin = 100, kMax = 22000, anim = 0, spinAt = 0;
-const PHONE = () => innerWidth <= 900, CALM = matchMedia("(prefers-reduced-motion:reduce)").matches;
+const PHMQ = matchMedia("(max-width:900px) and (orientation:portrait),(max-width:640px)"), PHONE = () => PHMQ.matches, SHEET = () => $("#home").classList.contains("up"), CALM = matchMedia("(prefers-reduced-motion:reduce)").matches;
 const COARSE = matchMedia("(pointer:coarse)").matches;
 /* i disegni sono salvati nella vecchia carta piatta: li riporto a longitudine e latitudine */
 function geo(x, y){ const yy = Math.max(-NE_YMAX, Math.min(NE_YMAX, (PJ.ty - y) / PJ.s)), [l, p] = neInv((x - PJ.tx) / PJ.s, yy); return [Math.max(-180, Math.min(180, l * 57.29577951308232)), Math.max(-90, Math.min(90, p * 57.29577951308232))]; }
@@ -290,7 +293,7 @@ function rect(){ /* parte di schermo libera dai pannelli */
   const W = innerWidth, H = innerHeight; let l = 0, t = 0, r = W, b = H;
   const vis = id => { const e = document.getElementById(id); return e && !e.hidden ? e.getBoundingClientRect() : null; };
   const h = vis("home"), q = vis("qbar"), a = vis("ans") || vis("end"), x = vis("excard");
-  if (h){ if (PHONE()) b = H - Math.min(h.height, H * .58); else l = h.right; } if (q) t = q.bottom; if (a) b = Math.min(b, a.top); if (x && PHONE()) b = Math.min(b, x.top);
+  if (h){ if (PHONE()) b = H - Math.max(230, Math.min(H * .58, H - 206)); else l = h.right; } if (q) t = q.bottom; if (a) b = Math.min(b, a.top); if (x && PHONE()) b = Math.min(b, x.top);
   return { l: l + 12, t: t + 12, r: r - 12, b: b - 12 };
 }
 const mid = R => [(R.l + R.r) / 2, (R.t + R.b) / 2];
@@ -445,14 +448,16 @@ const IC = { gioca:'<path d="M7 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.
 const ico = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
 let TAB = "gioca", QRY = "", LASTZ = "";
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+let TOOLS = "";
 function drawTools(){
   const b = (k, on, fn, t) => `<button class="${on ? "" : "off"}" onclick="${fn}" aria-label="${t}" aria-pressed="${!!on}" title="${t}">${ico(k)}</button>`, m = MARI();
-  $("#tools").innerHTML = `<div class="grp glass">${b("sat", S.opt.sat !== 0, "tog('sat')", "Foto satellitare")}${m ? "" : b("fiumi", !S.opt.noRiv, "tog('noRiv')", "Fiumi") + b("cap", !S.opt.noCap, "tog('noCap')", "Pallino della capitale")}${EX && !m ? b("cont", S.opt.cont, "tog('cont')", "Colori dei continenti") : ""}</div>
+  const h = `<div class="grp glass">${b("sat", S.opt.sat !== 0, "tog('sat')", "Foto satellitare")}${m ? "" : b("fiumi", !S.opt.noRiv, "tog('noRiv')", "Fiumi") + b("cap", !S.opt.noCap, "tog('noCap')", "Pallino della capitale")}${EX && !m ? b("cont", S.opt.cont, "tog('cont')", "Colori dei continenti") : ""}</div>
     <div class="grp glass"><button class="z" onclick="zoomBy(1.7)" aria-label="Ingrandisci" title="Ingrandisci">${ico("piu")}</button><button class="z" onclick="zoomBy(1/1.7)" aria-label="Rimpicciolisci" title="Rimpicciolisci">${ico("meno")}</button><button onclick="reframe()" aria-label="Inquadra" title="Inquadra">${ico("inq")}</button></div>`;
+  if (h !== TOOLS) $("#tools").innerHTML = TOOLS = h; /* se non cambia niente non lo riscrivo: un tasto sostituito mentre lo premi perderebbe il clic */
 }
 /* interruttori: i colori accesi della domanda in corso non si toccano */
 function tog(k){ if (k === "sat" || k === "giro") S.opt[k] = S.opt[k] === 0 ? 1 : 0; else S.opt[k] = S.opt[k] ? 0 : 1; save();
-  if (k === "cont"){ const e = EX && EX.k; paint(); if (e) hl(e, "sel"); if (TAB === "esplora" && !$("#home").hidden) home(); return; }
+  if (k === "cont"){ const e = EX && EX.k; paint(); if (e) hl(e, "sel"); return; } /* la nazione scelta resta scelta */
   GL3.opt.sat = S.opt.sat !== 0; GL3.show.fiumi = MARI() || !S.opt.noRiv; $("#credit").hidden = S.opt.sat === 0; for (const c of M.c) stile(c.k); for (const c of MS) stile(c.k); placeLabels(); drawTools(); GL3.ask(); if (!$("#home").hidden && TAB === "mappa") home(); }
 function showOnly(...ids){ for (const id of ["home", "qbar", "ans", "end", "excard"]) $("#" + id).hidden = !ids.includes(id); }
 /* sagome vere per le schede dei giochi: cambiano a ogni visita */
@@ -461,7 +466,7 @@ function picks(){ const z = zonaNow(), key = S.opt.tema + z; if (PICKS && PICKS.
 const sil = (k, col) => { const [a, b, c, d] = C[k].b, p = Math.max(c - a, d - b) * .03; return `<svg class="sil" viewBox="${a - p} ${b - p} ${c - a + 2 * p} ${d - b + 2 * p}" aria-hidden="true"><path d="${C[k].d}" fill="${col}" fill-rule="evenodd"/></svg>`; };
 const flg = k => `<img src="${FLAG(k)}" alt="">`;
 function home(){
-  const back = !!(G || EX || !$("#end").hidden); G = null; EX = null; CAPDOT = null; document.body.className = "home"; showOnly("home"); setLabels([]); if (TAB === "esplora") EX = { k:null }; paint();
+  const back = !!(G || EX || !$("#end").hidden); G = null; EX = null; CAPDOT = null; document.body.className = SHEET() ? "home up" : "home"; showOnly("home"); setLabels([]); if (TAB === "esplora") EX = { k:null }; paint();
   const mari = MARI(), z = zonaNow(), old = $(".pbody"), top = old && old.dataset.t === TAB + S.opt.tema ? old.scrollTop : 0, rip = ripList();
   $("#home").innerHTML = `<button class="grab" aria-label="Allarga o riduci il menu"></button>
     <div class="phead"><h1>${{ gioca:"Gioca", esplora:"Esplora", progressi:"Progressi", mappa:"Mappa" }[TAB]}</h1><div class="seg"><button class="${mari ? "" : "on"}" onclick="setTema('nazioni')">Nazioni</button><button class="${mari ? "on" : ""}" onclick="setTema('mari')">Acqua</button></div></div>
@@ -501,10 +506,12 @@ function vMappa(mari){
   return `<section><h2>Aspetto</h2>${sw("sat", S.opt.sat !== 0, "Foto satellitare", "Spenta: carta scura con le nazioni a tinta unita")}${sw("giro", S.opt.giro !== 0, "Rotazione", "La Terra gira piano quando sei nel menu")}</section>
     ${mari ? "" : `<section><h2>Cosa si vede</h2>${sw("noRiv", !S.opt.noRiv, "Fiumi", "Linee e nomi, che crescono con lo zoom")}${sw("noCap", !S.opt.noCap, "Pallino della capitale", "Nel punto esatto, dopo la risposta e in Esplora")}</section>`}
     <section><h2>Colori sul globo</h2><div class="leg" style="margin:0"><span><i style="background:#10b981"></i>La conosci</span><span><i style="background:#f0355c"></i>Da ripassare</span><span><i style="background:#ec4899"></i>Scelta in Esplora</span><span><i style="background:#fbbf24"></i>Quella chiesta</span></div></section>`; }
+/* pannello allargato: copre il globo, quindi anche i suoi tasti spariscono */
+const sheetUp = on => { $("#home").classList.toggle("up", on); document.body.classList.toggle("up", on); };
 function opt(k, v){ S.opt[k] = v; save(); home(); }
 /* telefono: la linguetta allarga il menu, con un tocco o trascinando */
 function bindGrab(){ const g = $(".grab"), h = $("#home"); let y0 = null, my = 0; g.onpointerdown = e => { y0 = e.clientY; my = 0; g.setPointerCapture(e.pointerId); }; g.onpointermove = e => { if (y0 != null) my = e.clientY - y0; };
-  g.onpointerup = () => { if (y0 == null) return; y0 = null; if (Math.abs(my) < 8) h.classList.toggle("up"); else h.classList.toggle("up", my < 0); GL3.ask(); }; }
+  g.onpointerup = () => { if (y0 == null) return; y0 = null; if (Math.abs(my) < 8) sheetUp(!SHEET()); else sheetUp(my < 0); GL3.ask(); }; }
 
 /* ============ partita ============ */
 let G = null;
@@ -519,7 +526,7 @@ function start(mode, ripasso = false){
   const n = ripasso ? pool.length : (S.opt.n || pool.length);
   if (!ripasso){ S.recent = [...pool.slice(0, n), ...(S.recent || [])].filter((k, i, arr) => arr.indexOf(k) === i).slice(0, Math.max(0, Math.floor(pool.length * .6))); save(); }
   G = { mode: HINT[mode] ? "dove" : mode, mk: mode, hint: HINT[mode] || null, mix: mode === "misto", cb: mode === "cb", ripasso, zona: z, list: pool.slice(0, n), i: -1, ok: 0, ko: 0, wrong: [], cur: null, wait: false };
-  document.body.className = "play"; $("#home").classList.remove("up"); paint(); next();
+  document.body.className = "play"; sheetUp(false); paint(); next();
 }
 /* modi "indizio": bandiera o capitale → tocchi la nazione sulla mappa */
 const HINT = { bd:"flag", cd:"cap" };
@@ -650,7 +657,7 @@ document.addEventListener("keydown", e => { if (G && G.cb && G.cbs > 0 && G.cbs 
   if (G && !G.wait && G.qmode === "nome" && S.opt.risp === "scelte" && /^[1-4]$/.test(e.key)){ const b = document.querySelectorAll(".opt")[+e.key - 1]; if (b) b.click(); } });
 function finish(){
   const tot = G.ok + G.ko, wrong = [...new Set(G.wrong)];
-  setLabels([]); paint(); document.body.className = "home"; showOnly("end");
+  setLabels([]); paint(); document.body.className = SHEET() ? "home up" : "home"; showOnly("end");
   const pct = tot ? Math.round(G.ok / tot * 100) : 0;
   $("#end").innerHTML = `<div class="hero"><div><h3>${pct >= 90 ? "Fantastico!" : pct >= 70 ? "Bravo!" : pct >= 40 ? "Buon allenamento" : "Si comincia così"}</h3><p class="muted">${pct}% giuste${G.ripasso ? " nel ripasso" : ""}</p></div><div class="big">${G.ok}<small> / ${tot}</small></div></div>
     <div class="tot"><i style="width:${pct}%;background:var(--ok)"></i><i style="width:${100 - pct}%;background:var(--ko)"></i></div>
@@ -723,8 +730,8 @@ function cbEnd(){
 
 /* ============ esplora ============ */
 let EX = null;
-function explore(k){ G = null; TAB = "esplora"; if (!EX || $("#home").hidden && !PHONE() || !$("#end").hidden){ EX = { k:null }; home(); } $("#home").classList.remove("up"); if (k) exPick(k, true); }
-function exClose(){ if (!EX) return; EX.k = null; CAPDOT = null; $("#excard").hidden = true; $("#home").hidden = false; document.body.className = "home"; setLabels([]); paint(); markIt(); goTo(globeView()); }
+function explore(k){ G = null; TAB = "esplora"; if (!EX || $("#home").hidden && !PHONE() || !$("#end").hidden){ EX = { k:null }; home(); } sheetUp(false); if (k) exPick(k, true); }
+function exClose(){ if (!EX) return; EX.k = null; CAPDOT = null; $("#excard").hidden = true; $("#home").hidden = false; document.body.className = SHEET() ? "home up" : "home"; setLabels([]); paint(); markIt(); goTo(globeView()); }
 function markIt(){ document.querySelectorAll(".it.on").forEach(b => b.classList.remove("on")); const b = EX && EX.k && document.querySelector(`.it[data-k="${EX.k}"]`); if (b) b.classList.add("on"); }
 function exPick(k, zoom){
   if (!k || !C[k]){ if (EX.k) exClose(); return; }
