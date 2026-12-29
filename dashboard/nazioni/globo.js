@@ -19,7 +19,7 @@ const GL3 = (() => {
   let gl, cv, W = 1, H = 1, dpr = 1, F = 1000, dirty = true, raf = 0, onFrame = null;
   let cam = null, tex = null, texOn = 0, pal = null, palTex = null, P = {}, B = {};
   const opt = { sat: 1, pulse: null, flat: false };
-  const TAU = Math.PI * 2, mil = lat => 1.25 * Math.log(Math.tan(Math.PI / 4 + .4 * lat * D2R)), limy = y => 2.5 * (Math.atan(Math.exp(.8 * y)) - Math.PI / 4) * R2D, YM = mil(90), OV = -169 * D2R; /* in 2D la carta comincia e finisce nello stretto di Bering, così nessun paese grande resta tagliato */
+  const TAU = Math.PI * 2, mil = lat => 1.25 * Math.log(Math.tan(Math.PI / 4 + .4 * lat * D2R)), limy = y => 2.5 * (Math.atan(Math.exp(.8 * y)) - Math.PI / 4) * R2D, YM = mil(90);
 
   /* ---------- geometria ---------- */
   function vec(lon, lat){ /* longitudine/latitudine → punto sull'ellissoide */
@@ -33,8 +33,7 @@ const GL3 = (() => {
     return { n, r, u, e: [S[0] + n[0] * d, S[1] + n[1] * d, S[2] + n[2] * d], cx: v.cx, cy: v.cy };
   }
   /* punto 3D → schermo; il terzo valore è > 0 se è sulla faccia visibile */
-  const giro = l => l - TAU * Math.floor((l - OV) / TAU); /* longitudine dentro la carta */
-  function piano(l, y, c){ return [c.cx + c.k * (giro(l) - c.X), c.cy - c.k * (y - c.Y), 1]; }
+  function piano(l, y, c){ let x = c.cx + c.k * (l - c.X); const w = TAU * c.k; x -= w * Math.round((x - W / 2) / w); return [x, c.cy - c.k * (y - c.Y), 1]; } /* la copia più vicina al centro dello schermo */
   function proj3(q, c = cam){
     if (c.flat) return piano(Math.atan2(q[0], q[2]), mil(Math.atan2(q[1] / (1 - E2), Math.hypot(q[0], q[2])) * R2D), c);
     const x = q[0] - c.e[0], y = q[1] - c.e[1], z = q[2] - c.e[2], w = -(x * c.n[0] + y * c.n[1] + z * c.n[2]);
@@ -44,7 +43,7 @@ const GL3 = (() => {
   const project = (lon, lat, c = cam) => c.flat ? piano(lon * D2R, mil(lat), c) : proj3(vec(lon, lat), c);
   /* schermo → longitudine/latitudine (null se fuori dalla Terra) */
   function unproject(sx, sy, c = cam){
-    if (c.flat){ const y = c.Y - (sy - c.cy) / c.k, x = c.X + (sx - c.cx) / c.k; return Math.abs(y) > YM || x < OV || x > OV + TAU ? null : [(((x * R2D + 180) % 360) + 360) % 360 - 180, limy(y)]; }
+    if (c.flat){ const y = c.Y - (sy - c.cy) / c.k; return Math.abs(y) > YM ? null : [((((c.X + (sx - c.cx) / c.k) * R2D + 180) % 360) + 360) % 360 - 180, limy(y)]; }
     const a = (sx - c.cx) / F, b = -(sy - c.cy) / F;
     const d = [0, 1, 2].map(i => c.r[i] * a + c.u[i] * b - c.n[i]), e = c.e;
     const dy = d[1] * BA, ey = e[1] * BA, A = d[0] * d[0] + dy * dy + d[2] * d[2], Bq = e[0] * d[0] + ey * dy + e[2] * d[2], Cq = e[0] * e[0] + ey * ey + e[2] * e[2] - 1;
@@ -154,7 +153,7 @@ float face(vec3 p){ return 1.; }
   if(uSat>0.){ vec3 c0=tx(uv,gx,gy)*1.06; float sea=smoothstep(.03,.2,c0.b-max(c0.r,c0.g)*.95);
     c0=mix(c0,vec3(.004,.03,.09)+c0*vec3(.3,.54,.6),sea); col=mix(dark,c0,uSat); }
   vec2 gr=vec2(X,lat)*12./PI, w=vec2(12./PI)*vec2(1.,dl)*px1, ln=1.-smoothstep(vec2(0.),w*1.1,abs(fract(gr-.5)-.5)); col+=vec3(.55,.75,1.)*max(ln.x,ln.y)*uGrat;
-  float out_=max(abs(Y)-${YM.toFixed(6)},max(${OV.toFixed(6)}-X,X-${(OV + TAU).toFixed(6)}))*uF, s=max(out_,0.); vec2 q=px-uS*.5;
+  float out_=(abs(Y)-${YM.toFixed(6)})*uF, s=max(out_,0.); vec2 q=px-uS*.5;
   vec3 bg=out_>0.?stars(normalize(vec3(q.x,-q.y,-1000.)/1000.))+vec3(.2,.5,1.)*(exp(-s*.16)*.3+exp(-s*.03)*.1):vec3(0.);
   o=vec4(mix(bg,col,clamp(.5-out_*uDpr,0.,1.)),1.); }`;
 
@@ -239,7 +238,7 @@ float face(vec3 p){ return 1.; }
   function use(p){ gl.useProgram(p.p); const u = p.u; gl.uniform3fv(u.uE, cam.e); gl.uniform3fv(u.uR, cam.r); gl.uniform3fv(u.uU, cam.u); gl.uniform3fv(u.uN, cam.n); gl.uniform2f(u.uC, cam.cx, cam.cy); gl.uniform2f(u.uS, W, H); gl.uniform1f(u.uF, cam.flat ? cam.k : F);
     if (u.uT) gl.uniform1i(u.uT, 0); if (u.uPal) gl.uniform1i(u.uPal, 1); if (u.uDpr) gl.uniform1f(u.uDpr, dpr); return u; }
   let satK = 0; const show = { terra: true, acqua: false, laghi: true, fiumi: true };
-  /* in 2D la carta è una sola, da bordo a bordo: i due pezzi si disegnano qui, il ritaglio è in frame */
+  /* in 2D disegna tutte le copie della carta che si vedono */
   function copie(u, fn){ if (!cam.flat) return fn(); const a = Math.floor((cam.X - cam.cx / cam.k + Math.PI) / TAU), b = Math.floor((cam.X + (W - cam.cx) / cam.k + Math.PI) / TAU); for (let n = a; n <= b; n++){ gl.uniform3f(u.uE, n * TAU - cam.X, cam.Y, 0); fn(); } }
   function frame(now){
     raf = 0; const more = onFrame ? onFrame(now) : false; const live = opt.pulse && now - opt.pulse.t < 9000; if (!dirty && !more && !live) return; dirty = false; cam = camera();
@@ -247,7 +246,6 @@ float face(vec3 p){ return 1.; }
     gl.viewport(0, 0, cv.width, cv.height); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.disable(gl.DEPTH_TEST); gl.clearStencil(0); gl.clear(gl.STENCIL_BUFFER_BIT);
     const fl = cam.flat; let u = use(fl ? P.g2 : P.g); gl.uniform1f(u.uSat, satK); gl.uniform1f(u.uK, V.k); gl.uniform1f(u.uGrat, satK > .5 ? .045 : .035); gl.bindVertexArray(B.q); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    if (fl){ const x0 = Math.max(0, Math.round((cam.cx + cam.k * (OV - cam.X)) * dpr)), x1 = Math.min(cv.width, Math.round((cam.cx + cam.k * (OV + TAU - cam.X)) * dpr)); gl.enable(gl.SCISSOR_TEST); gl.scissor(x0, 0, Math.max(0, x1 - x0), cv.height); }
     u = use(fl ? P.f2 : P.f); for (const g of ["terra", "regioni", "acqua", "laghi"]) if (show[g] && B[g] && B[g].fill){ /* ogni punto della terraferma si colora una volta sola: i triangoli sottili possono accavallarsi */
       if (g !== "acqua" && g !== "laghi"){ gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.NOTEQUAL, g === "terra" ? 2 : 3, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE); }
       const b = grp(g); gl.bindVertexArray(b.fill); copie(u, () => gl.drawArrays(gl.TRIANGLES, 0, b.nf)); gl.disable(gl.STENCIL_TEST); }
@@ -256,7 +254,7 @@ float face(vec3 p){ return 1.; }
     /* contorno luminoso di quella chiesta, scelta o giusta */
     if (opt.pulse){ const a = live ? .5 + .5 * Math.cos((now - opt.pulse.t) / 330) : .5; gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.NOTEQUAL, 1, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
       for (const [w, al] of [[2.6, .95], [6, .2 + .22 * a], [11 + a * 3, .08 + .12 * a]]) for (const k of opt.pulse.keys) range(k, u, [...opt.pulse.col, al], w * (opt.pulse.thin ? .85 : 1)); gl.disable(gl.STENCIL_TEST); }
-    gl.bindVertexArray(null); gl.disable(gl.SCISSOR_TEST);
+    gl.bindVertexArray(null);
     if (api.after) api.after(now);
     if (more || fadeT || satK !== goal || live) ask();
   }
@@ -266,6 +264,6 @@ float face(vec3 p){ return 1.; }
     if (!rv[id]){ const b = grp(e.g).buf, n = fl ? 2 : 3, t = n * 8 + 4, o = e.s0 * t; rv[id] = vao([[null, n, 1, t, o, b], [null, n, 1, t, o + n * 4, b], [null, 1, 1, t, o + n * 8, b]]); }
     gl.bindVertexArray(rv[id]); copie(u, () => gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, e.s1 - e.s0)); }
 
-  const api = { V, mil, limy, YM, OV: OV * R2D, giro: l => giro(l * D2R) * R2D, vec, project, proj3, unproject, camera, kOfR, rOfK, init, photo, resize, add, build, style, ask, inside, area, opt, show, ENT, IDX, B, get cam(){ return cam; }, get F(){ return F; }, set onFrame(f){ onFrame = f; }, after: null, sync(){ cam = camera(); } };
+  const api = { V, mil, limy, YM, vec, project, proj3, unproject, camera, kOfR, rOfK, init, photo, resize, add, build, style, ask, inside, area, opt, show, ENT, IDX, B, get cam(){ return cam; }, get F(){ return F; }, set onFrame(f){ onFrame = f; }, after: null, sync(){ cam = camera(); } };
   return api;
 })();
