@@ -157,6 +157,7 @@ body.explore #excard{left:auto;right:86px;transform:none;bottom:28px}
 @media (max-width:900px) and (min-width:600px) and (orientation:portrait){ .cards{grid-template-columns:repeat(2,1fr)} }
 #load{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:var(--bg);color:var(--muted);font-size:13px;transition:opacity .7s} #load.go{opacity:0;pointer-events:none}
 @media (prefers-reduced-motion:reduce){ *{transition:none!important} }
+#tools{pointer-events:none} #tools .grp{pointer-events:auto} /* tra un gruppo di tasti e l'altro si trascina la carta */
 </style>
 </head>
 <body class="home">
@@ -170,7 +171,7 @@ body.explore #excard{left:auto;right:86px;transform:none;bottom:28px}
 <div id="end" class="glass" hidden></div>
 <div id="excard" class="glass" hidden></div>
 <div id="load">Carico la Terra…</div>
-<script src="globo.js?v=169"></script>
+<script src="globo.js?v=170"></script>
 <script>
 "use strict";
 /* dentro la dashboard sopra e sotto c'è già la sua barra: tolgo dal margine di sicurezza dell'iPhone lo spazio che occupa lei */
@@ -372,8 +373,10 @@ const mid = R => [(R.l + R.r) / 2, (R.t + R.b) / 2];
 /* tutta la Terra (o una zona, data come centro e raggio in gradi) nello spazio libero */
 const FLAT = () => !!S.opt.flat, worldK = () => innerWidth / 6.27; /* carta in 2D: tutto il mondo in larghezza */
 const setMin = () => { kMin = FLAT() ? worldK() : globeView().k * .55; };
-/* in 2D la carta non può uscire dallo spazio libero in alto e in basso */
-function inCarta(v){ if (!FLAT()) return v; const R = rect(), Y = GL3.mil(v.lat), up = Math.max(0, v.cy - R.t) / v.k, dn = Math.max(0, R.b - v.cy) / v.k, hi = GL3.YM - up, lo = dn - GL3.YM; return { ...v, lat: GL3.limy(lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, Y))) }; }
+/* in 2D la carta ha quattro bordi: arrivati in fondo si ferma. Il globo in 3D invece gira senza fine */
+function inCarta(v, gia){ if (!FLAT()) return v; const R = rect(), Y = GL3.mil(v.lat), up = Math.max(0, v.cy - R.t) / v.k, dn = Math.max(0, R.b - v.cy) / v.k, hi = GL3.YM - up, lo = dn - GL3.YM;
+  const lon = gia ? v.lon : GL3.giro(v.lon), sx = GL3.OV + (v.cx - R.l + 12) / v.k * 57.29578, dx = GL3.OV + 360 - (R.r + 12 - v.cx) / v.k * 57.29578; /* gia: longitudine già sulla carta, da fermare al bordo e non da riportare dall'altra parte */
+  return { ...v, lon: sx > dx ? (sx + dx) / 2 : Math.max(sx, Math.min(dx, lon)), lat: GL3.limy(lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, Y))) }; }
 function globeView(lon = V.lon, lat = 18, pad = .9){ const R = rect(), [cx, cy] = mid(R); if (FLAT()) return { lon, lat, cx, cy, k: worldK() }; return { lon, lat, cx, cy, k: GL3.kOfR(Math.min(R.r - R.l, R.b - R.t) / 2 * pad) }; }
 function fitPts(pts, pad = .82, minSpan = 0){
   const R = rect(), [cx, cy] = mid(R), hw = (R.r - R.l) / 2 * pad, hh = (R.b - R.t) / 2 * pad; let [lon, lat] = toLL(unit(pts.reduce((s, p) => [s[0] + p[0], s[1] + p[1], s[2] + p[2]], [0, 0, 0])));
@@ -396,7 +399,9 @@ function zoneView(z){
   const cs = zs.map(x => GL3.vec(ZV[x][0], ZV[x][1])), c = unit(cs.reduce((s, v) => [s[0] + v[0], s[1] + v[1], s[2] + v[2]], [0, 0, 0])), rad = Math.max(...zs.map((x, i) => Math.acos(Math.min(1, dot(unit(cs[i]), c))) * 57.3 + ZV[x][2])), [lon, lat] = toLL(c), g = globeView(lon, lat);
   if (rad > 62) return g; if (FLAT()){ const R = rect(), y0 = GL3.mil(Math.max(-62, lat - rad * .9)), y1 = GL3.mil(Math.min(76, lat + rad * .9)); return { ...g, lat: GL3.limy((y0 + y1) / 2), k: Math.max(g.k, Math.min((R.b - R.t) / (y1 - y0), (R.r - R.l) / (rad * 1.9 / 57.3))) }; } const R = rect(), h = Math.min(R.r - R.l, R.b - R.t) / 2 * (PHONE() ? 1.12 : .96); return { ...g, k: Math.max(g.k, h / Math.sin(rad / 57.3) * .92) };
 }
-const focusView = k => C[k].reg ? fitPts(shape(k), .5, .1) : C[k].lg ? fitPts(shape(k), .52, Math.max(.022, Math.min(.36, Math.sqrt(C[k].a) / 26))) : fitPts(shape(k), .52, .36);
+/* Kiribati sta a cavallo del bordo della carta 2D: si guarda la parte dove c'è il suo punto */
+const suCarta = (v, k) => FLAT() && Math.abs(GL3.giro(v.lon) - GL3.giro(llOf(k)[0])) > 180 ? { ...v, lon: llOf(k)[0] } : v;
+const focusView = k => suCarta(C[k].reg ? fitPts(shape(k), .5, .1) : C[k].lg ? fitPts(shape(k), .52, Math.max(.022, Math.min(.36, Math.sqrt(C[k].a) / 26))) : fitPts(shape(k), .52, .36), k);
 const exView = () => REG() ? zoneView("mondo") : globeView();
 function reframe(){ if (EX && EX.k) return goTo(focusView(EX.k)); if (G && G.cur && G.qmode === "nome") return goTo(focusView(G.cur)); goTo(zoneView(G ? G.zona : EX ? "mondo" : zonaNow())); }
 /* volo sul globo: strada più corta sulla sfera; se il viaggio è lungo si allontana un po' e poi scende */
@@ -405,13 +410,13 @@ function goTo(v, ms){
   cancelAnimationFrame(anim); FL_.vx = FL_.vy = 0; const a = { ...V }, A = unit(GL3.vec(a.lon, a.lat)), Bv = unit(GL3.vec(v.lon, v.lat)), th = Math.acos(Math.max(-1, Math.min(1, dot(A, Bv))));
   if (CALM) ms = 0; if (ms == null) ms = 620 + th * 520 + Math.abs(Math.log(v.k / a.k)) * 130; ms = Math.min(ms, 2100); hold(ms + 3500);
   if (ms <= 0){ Object.assign(V, v); return apply(); }
-  const g = globeView().k, dip = th > .3 ? Math.max(0, Math.log(Math.min(a.k, v.k) / g)) * Math.min(1, th / 1.1) * .8 : 0, t0 = performance.now(), s = Math.sin(th), dl = ((v.lon - a.lon + 540) % 360) - 180;
+  const g = globeView().k, dip = th > .3 ? Math.max(0, Math.log(Math.min(a.k, v.k) / g)) * Math.min(1, th / 1.1) * .8 : 0, t0 = performance.now(), s = Math.sin(th), dl = FLAT() ? v.lon - a.lon : ((v.lon - a.lon + 540) % 360) - 180;
   const step = now => { const p = Math.min(1, (now - t0) / ms), e = p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
     if (FLAT()){ const y = GL3.mil(a.lat); V.lon = a.lon + dl * e; V.lat = GL3.limy(y + (GL3.mil(v.lat) - y) * e); } else if (th < .002 || th > 3){ V.lon = a.lon + dl * e; V.lat = a.lat + (v.lat - a.lat) * e; } else { const f = Math.sin((1 - e) * th) / s, h = Math.sin(e * th) / s, q = toLL([0, 1, 2].map(i => A[i] * f + Bv[i] * h)); V.lon = q[0]; V.lat = q[1]; }
-    V.k = Math.exp(Math.log(a.k) + (Math.log(v.k) - Math.log(a.k)) * e - dip * Math.sin(Math.PI * e)); V.cx = a.cx + (v.cx - a.cx) * e; V.cy = a.cy + (v.cy - a.cy) * e; if (p >= 1){ Object.assign(V, v); for (const q in LPOS) delete LPOS[q]; /* arrivati: il cartellino sceglie il posto migliore */ } apply(true); if (p < 1) anim = requestAnimationFrame(step); };
+    V.k = Math.exp(Math.log(a.k) + (Math.log(v.k) - Math.log(a.k)) * e - dip * Math.sin(Math.PI * e)); V.cx = a.cx + (v.cx - a.cx) * e; V.cy = a.cy + (v.cy - a.cy) * e; if (p >= 1){ Object.assign(V, v); for (const q in LPOS) delete LPOS[q]; /* arrivati: il cartellino sceglie il posto migliore */ } if (FLAT()) V.lon += (inCarta(V, 1).lon - V.lon) * Math.min(1, p * 5); apply(true); if (p < 1) anim = requestAnimationFrame(step); };
   anim = requestAnimationFrame(step);
 }
-function apply(volo){ V.lat = Math.max(-88, Math.min(88, V.lat)); V.lon = ((V.lon + 540) % 360) - 180; V.k = Math.max(kMin, Math.min(kMax, V.k)); if (!volo && FLAT()) V.lat = inCarta(V).lat; GL3.ask(); }
+function apply(volo){ V.lat = Math.max(-88, Math.min(88, V.lat)); V.k = Math.max(kMin, Math.min(kMax, V.k)); if (!FLAT()) V.lon = ((V.lon + 540) % 360) - 180; else if (!volo){ const c = inCarta(V, 1); V.lon = c.lon; V.lat = c.lat; } GL3.ask(); }
 const scrOf = (lon, lat) => { const q = GL3.project(lon, lat); return q[2] > .004 ? [q[0], q[1]] : [-9999, -9999]; };
 const llOf = k => C[k].g || (C[k].g = geo(C[k].x, C[k].y));
 const screenOfK = k => scrOf(...llOf(k));
@@ -445,7 +450,7 @@ function lakeDist(k, x, y, p, tol){
   const e = GL3.ENT[GL3.IDX[k]], deg = tol / V.k * 57.3, mx = deg / Math.max(.2, Math.cos(p[1] / 57.3)); let bd = 1e9;
   if (C[k].a < 3 && mkVis(k)){ const [sx, sy] = screenOfK(k); bd = Math.hypot(sx - x, sy - y); }
   boxOf(e).forEach((b, i) => { if (p[0] < b[0] - mx || p[0] > b[2] + mx || p[1] < b[1] - deg || p[1] > b[3] + deg) return; const r = e.rings[i];
-    for (let j = 1, a = GL3.project(...r[0]); j < r.length; j++){ const q = GL3.project(...r[j]), dx = q[0] - a[0], dy = q[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); bd = Math.min(bd, Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y)); a = q; } });
+    for (let j = 1, a = GL3.project(...r[0]); j < r.length; j++){ const q = GL3.project(...r[j]), dx = Math.abs(q[0] - a[0]) > 3 * V.k && FLAT() ? 0 : q[0] - a[0], dy = q[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); bd = Math.min(bd, Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y)); a = q; } });
   return bd; }
 const nascosto = k => !!TERR[k] && TERR[k][0] === "dip" && !(CLS[k] || {}).lit && HOV !== k; /* i territori dipendenti non hanno cerchietto finché non li scegli */
 const cliccabile = k => QS.has(k) || !!TERR[k] && !G && !MARI() && !REG(); /* i territori si toccano solo quando esplori */
@@ -453,7 +458,7 @@ function hitAt(x, y){
   GL3.sync(); const p = GL3.unproject(x, y); if (!p) return null; const hits = [], tol = COARSE ? 15 : 9;
   if (MARI()){ const deg = tol / V.k * 57.3, rv = [];
     for (const c of MS) if (c.ln && !CLS[c.k].off){ const e = GL3.ENT[GL3.IDX[c.k]], bx = boxOf(e); let bd = tol; e.rings.forEach((r, i) => { const b = bx[i], mx = deg / Math.max(.2, Math.cos(p[1] / 57.3)); if (p[0] < b[0] - mx || p[0] > b[2] + mx || p[1] < b[1] - deg || p[1] > b[3] + deg) return;
-        for (let j = 1, a = GL3.project(...r[0]); j < r.length; j++){ const q = GL3.project(...r[j]), dx = q[0] - a[0], dy = q[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); bd = Math.min(bd, Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y)); a = q; } }); if (bd < tol) rv.push([c.k, bd]); }
+        for (let j = 1, a = GL3.project(...r[0]); j < r.length; j++){ const q = GL3.project(...r[j]), dx = Math.abs(q[0] - a[0]) > 3 * V.k && FLAT() ? 0 : q[0] - a[0], dy = q[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); bd = Math.min(bd, Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y)); a = q; } }); if (bd < tol) rv.push([c.k, bd]); }
     const sup = MS.filter(c => !c.ln && !CLS[c.k].off && isIn(c.k, ...p)).sort((a, b) => a.a - b.a), lago = c => !!c.lg; /* dentro un lago, o più vicino al lago che al fiume, vince il lago */
     if (sup.length && !lago(sup[0])){ const q = tol * .45; for (let i = rv.length; i--;) if (rv[i][1] > q && C[rv[i][0]].t === "Fiume") rv.splice(i, 1); } /* dito già in mare: un fiume conta solo se è proprio lì */
     const inMare = sup.length && !lago(sup[0]), rd = Math.min(inMare ? tol * .45 : tol, ...rv.map(a => a[1])), vic = MS.filter(c => c.lg && !CLS[c.k].off && !sup.includes(c)).map(c => [c.k, lakeDist(c.k, x, y, p, tol)]).filter(a => a[1] <= rd && a[1] < tol).sort((a, b) => a[1] - b[1]).map(a => a[0]);
@@ -642,7 +647,7 @@ function vProgressi(mari, z, rip){
     <div class="sync" id="sync"><i></i><span></span></div>`; }
 function vMappa(mari){
   const sw = (k, on, t, d) => `<div class="set"><span>${t}<small>${d}</small></span><button class="sw ${on ? "on" : ""}" role="switch" aria-checked="${!!on}" aria-label="${t}" onclick="tog('${k}')"></button></div>`;
-  return `<section><h2>Aspetto</h2>${sw("sat", S.opt.sat !== 0, "Foto satellitare", "Spenta: carta scura con le nazioni a tinta unita")}${sw("flat", FLAT(), "Carta in 2D", "La Terra distesa, da spostare in ogni direzione")}${FLAT() ? "" : sw("giro", S.opt.giro !== 0, "Rotazione", "La Terra gira piano quando sei nel menu")}</section>
+  return `<section><h2>Aspetto</h2>${sw("sat", S.opt.sat !== 0, "Foto satellitare", "Spenta: carta scura con le nazioni a tinta unita")}${sw("flat", FLAT(), "Carta in 2D", "La Terra distesa, da un bordo all'altro")}${FLAT() ? "" : sw("giro", S.opt.giro !== 0, "Rotazione", "La Terra gira piano quando sei nel menu")}</section>
     ${mari ? "" : `<section><h2>Cosa si vede</h2>${sw("noRiv", !S.opt.noRiv, "Fiumi", "Linee e nomi, che crescono con lo zoom")}${sw("noLak", !S.opt.noLak, "Laghi", "Colore e nomi, che compaiono con lo zoom")}</section>`}
     <section><h2>Colori sul globo</h2><div class="leg" style="margin:0"><span><i style="background:#10b981"></i>La conosci</span><span><i style="background:#f0355c"></i>Da ripassare</span><span><i style="background:#ec4899"></i>Scelta in Esplora</span><span><i style="background:#fbbf24"></i>Quella chiesta</span></div></section>`; }
 /* pannello allargato: copre il globo, quindi anche i suoi tasti spariscono */
@@ -966,7 +971,7 @@ addEventListener("resize", () => { if (!M) return; GL3.resize(); setMin(); goTo(
   if (REG() && !RS.length) S.opt.tema = "nazioni";
   if (S.opt.acqN && !C[S.opt.acqN]) S.opt.acqN = ""; NQ = M.c.filter(c => c.q).map(c => c.k); setQ();
   GL3.build(["c"], "terra"); GL3.build(["r"], "fiumi"); GL3.build(["l"], "laghi"); if (MARI()) GL3.build(["s"], "acqua"); if (REG()) GL3.build(["p"], "regioni"); riverPts();
-  $("#home").hidden = false; GL3.opt.flat = FLAT(); setMin(); Object.assign(V, globeView(12, 20)); await Promise.race([foto, new Promise(r => setTimeout(r, 2500))]);
+  $("#home").hidden = false; GL3.opt.flat = FLAT(); setMin(); Object.assign(V, inCarta(globeView(12, 20))); await Promise.race([foto, new Promise(r => setTimeout(r, 2500))]);
   home(); syncSoon(400); $("#load").classList.add("go"); setTimeout(() => $("#load").remove(), 900); if (document.fonts) document.fonts.ready.then(() => { W7 = {}; GL3.ask(); });
 })();
 
