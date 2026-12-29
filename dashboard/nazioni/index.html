@@ -40,6 +40,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 
 /* ---------- comandi del globo ---------- */
 .tools{position:fixed;right:20px;top:50%;transform:translateY(-50%);z-index:5;display:flex;flex-direction:column;gap:10px}
+.tools .d2{font:600 13px/1 Sora,sans-serif;letter-spacing:0}
 .tools .grp{border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
 .tools button{width:46px;height:46px;display:grid;place-items:center;color:var(--ink);position:relative;transition:background .2s}
 .tools button + button{border-top:1px solid var(--line)}
@@ -169,7 +170,7 @@ body.explore #excard{left:auto;right:86px;transform:none;bottom:28px}
 <div id="end" class="glass" hidden></div>
 <div id="excard" class="glass" hidden></div>
 <div id="load">Carico la Terra…</div>
-<script src="globo.js?v=166"></script>
+<script src="globo.js?v=169"></script>
 <script>
 "use strict";
 /* dentro la dashboard sopra e sotto c'è già la sua barra: tolgo dal margine di sicurezza dell'iPhone lo spazio che occupa lei */
@@ -369,9 +370,15 @@ function rect(){ /* parte di schermo libera dai pannelli */
 }
 const mid = R => [(R.l + R.r) / 2, (R.t + R.b) / 2];
 /* tutta la Terra (o una zona, data come centro e raggio in gradi) nello spazio libero */
-function globeView(lon = V.lon, lat = 18, pad = .9){ const R = rect(), [cx, cy] = mid(R); return { lon, lat, cx, cy, k: GL3.kOfR(Math.min(R.r - R.l, R.b - R.t) / 2 * pad) }; }
+const FLAT = () => !!S.opt.flat, worldK = () => innerWidth / 6.27; /* carta in 2D: tutto il mondo in larghezza */
+const setMin = () => { kMin = FLAT() ? worldK() : globeView().k * .55; };
+/* in 2D la carta non può uscire dallo spazio libero in alto e in basso */
+function inCarta(v){ if (!FLAT()) return v; const R = rect(), Y = GL3.mil(v.lat), up = Math.max(0, v.cy - R.t) / v.k, dn = Math.max(0, R.b - v.cy) / v.k, hi = GL3.YM - up, lo = dn - GL3.YM; return { ...v, lat: GL3.limy(lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, Y))) }; }
+function globeView(lon = V.lon, lat = 18, pad = .9){ const R = rect(), [cx, cy] = mid(R); if (FLAT()) return { lon, lat, cx, cy, k: worldK() }; return { lon, lat, cx, cy, k: GL3.kOfR(Math.min(R.r - R.l, R.b - R.t) / 2 * pad) }; }
 function fitPts(pts, pad = .82, minSpan = 0){
   const R = rect(), [cx, cy] = mid(R), hw = (R.r - R.l) / 2 * pad, hh = (R.b - R.t) / 2 * pad; let [lon, lat] = toLL(unit(pts.reduce((s, p) => [s[0] + p[0], s[1] + p[1], s[2] + p[2]], [0, 0, 0])));
+  if (FLAT()){ let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const p of pts){ const [a, b] = toLL(p), x = (((a - lon + 540) % 360) - 180) / 57.2958, y = GL3.mil(b); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const s = minSpan / Math.max(.3, Math.cos(lat / 71.6)), k = Math.min(kMax, 2 * hw / Math.max(x1 - x0, s), 2 * hh / Math.max(y1 - y0, s * .6)); return { lon: x1 - x0 > 5 ? V.lon : lon + (x0 + x1) / 2 * 57.2958, lat: GL3.limy((y0 + y1) / 2), cx, cy, k: Math.max(k, worldK()) }; }
   /* centro il riquadro visto dal centro, non la media dei punti (che pende dove la costa è più frastagliata) */
   for (let i = 0; i < 3; i++){ const c = GL3.camera({ lon, lat, k: 3000, cx: 0, cy: 0 }); let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const p of pts){ const x = dot(p, c.r), y = dot(p, c.u); if (dot(p, c.n) < 0) continue; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     const mx = (x0 + x1) / 2, my = (y0 + y1) / 2; [lon, lat] = toLL([0, 1, 2].map(j => c.n[j] * Math.sqrt(Math.max(.05, 1 - mx * mx - my * my)) + c.r[j] * mx + c.u[j] * my)); }
@@ -387,23 +394,24 @@ function zoneView(z){
   if (String(z).startsWith("acqua|")){ const nz = z.split("|")[2]; if (!nz) return globeView(); const pts = shape(nz).slice(); for (const c of MS) if (c.ln && inAcq(c.k, z)) pts.push(...shape(c.k)); return fitPts(pts, .8, .3); }
   const zs = String(z).split("+").filter(x => ZV[x]); if (!zs.length) return globeView();
   const cs = zs.map(x => GL3.vec(ZV[x][0], ZV[x][1])), c = unit(cs.reduce((s, v) => [s[0] + v[0], s[1] + v[1], s[2] + v[2]], [0, 0, 0])), rad = Math.max(...zs.map((x, i) => Math.acos(Math.min(1, dot(unit(cs[i]), c))) * 57.3 + ZV[x][2])), [lon, lat] = toLL(c), g = globeView(lon, lat);
-  if (rad > 62) return g; const R = rect(), h = Math.min(R.r - R.l, R.b - R.t) / 2 * (PHONE() ? 1.12 : .96); return { ...g, k: Math.max(g.k, h / Math.sin(rad / 57.3) * .92) };
+  if (rad > 62) return g; if (FLAT()){ const R = rect(), y0 = GL3.mil(Math.max(-62, lat - rad * .9)), y1 = GL3.mil(Math.min(76, lat + rad * .9)); return { ...g, lat: GL3.limy((y0 + y1) / 2), k: Math.max(g.k, Math.min((R.b - R.t) / (y1 - y0), (R.r - R.l) / (rad * 1.9 / 57.3))) }; } const R = rect(), h = Math.min(R.r - R.l, R.b - R.t) / 2 * (PHONE() ? 1.12 : .96); return { ...g, k: Math.max(g.k, h / Math.sin(rad / 57.3) * .92) };
 }
 const focusView = k => C[k].reg ? fitPts(shape(k), .5, .1) : C[k].lg ? fitPts(shape(k), .52, Math.max(.022, Math.min(.36, Math.sqrt(C[k].a) / 26))) : fitPts(shape(k), .52, .36);
 const exView = () => REG() ? zoneView("mondo") : globeView();
 function reframe(){ if (EX && EX.k) return goTo(focusView(EX.k)); if (G && G.cur && G.qmode === "nome") return goTo(focusView(G.cur)); goTo(zoneView(G ? G.zona : EX ? "mondo" : zonaNow())); }
 /* volo sul globo: strada più corta sulla sfera; se il viaggio è lungo si allontana un po' e poi scende */
 function goTo(v, ms){
+  v = inCarta(v);
   cancelAnimationFrame(anim); FL_.vx = FL_.vy = 0; const a = { ...V }, A = unit(GL3.vec(a.lon, a.lat)), Bv = unit(GL3.vec(v.lon, v.lat)), th = Math.acos(Math.max(-1, Math.min(1, dot(A, Bv))));
   if (CALM) ms = 0; if (ms == null) ms = 620 + th * 520 + Math.abs(Math.log(v.k / a.k)) * 130; ms = Math.min(ms, 2100); hold(ms + 3500);
   if (ms <= 0){ Object.assign(V, v); return apply(); }
   const g = globeView().k, dip = th > .3 ? Math.max(0, Math.log(Math.min(a.k, v.k) / g)) * Math.min(1, th / 1.1) * .8 : 0, t0 = performance.now(), s = Math.sin(th), dl = ((v.lon - a.lon + 540) % 360) - 180;
   const step = now => { const p = Math.min(1, (now - t0) / ms), e = p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
-    if (th < .002 || th > 3){ V.lon = a.lon + dl * e; V.lat = a.lat + (v.lat - a.lat) * e; } else { const f = Math.sin((1 - e) * th) / s, h = Math.sin(e * th) / s, q = toLL([0, 1, 2].map(i => A[i] * f + Bv[i] * h)); V.lon = q[0]; V.lat = q[1]; }
-    V.k = Math.exp(Math.log(a.k) + (Math.log(v.k) - Math.log(a.k)) * e - dip * Math.sin(Math.PI * e)); V.cx = a.cx + (v.cx - a.cx) * e; V.cy = a.cy + (v.cy - a.cy) * e; if (p >= 1){ Object.assign(V, v); for (const q in LPOS) delete LPOS[q]; /* arrivati: il cartellino sceglie il posto migliore */ } apply(); if (p < 1) anim = requestAnimationFrame(step); };
+    if (FLAT()){ const y = GL3.mil(a.lat); V.lon = a.lon + dl * e; V.lat = GL3.limy(y + (GL3.mil(v.lat) - y) * e); } else if (th < .002 || th > 3){ V.lon = a.lon + dl * e; V.lat = a.lat + (v.lat - a.lat) * e; } else { const f = Math.sin((1 - e) * th) / s, h = Math.sin(e * th) / s, q = toLL([0, 1, 2].map(i => A[i] * f + Bv[i] * h)); V.lon = q[0]; V.lat = q[1]; }
+    V.k = Math.exp(Math.log(a.k) + (Math.log(v.k) - Math.log(a.k)) * e - dip * Math.sin(Math.PI * e)); V.cx = a.cx + (v.cx - a.cx) * e; V.cy = a.cy + (v.cy - a.cy) * e; if (p >= 1){ Object.assign(V, v); for (const q in LPOS) delete LPOS[q]; /* arrivati: il cartellino sceglie il posto migliore */ } apply(true); if (p < 1) anim = requestAnimationFrame(step); };
   anim = requestAnimationFrame(step);
 }
-function apply(){ V.lat = Math.max(-88, Math.min(88, V.lat)); V.lon = ((V.lon + 540) % 360) - 180; V.k = Math.max(kMin, Math.min(kMax, V.k)); GL3.ask(); }
+function apply(volo){ V.lat = Math.max(-88, Math.min(88, V.lat)); V.lon = ((V.lon + 540) % 360) - 180; V.k = Math.max(kMin, Math.min(kMax, V.k)); if (!volo && FLAT()) V.lat = inCarta(V).lat; GL3.ask(); }
 const scrOf = (lon, lat) => { const q = GL3.project(lon, lat); return q[2] > .004 ? [q[0], q[1]] : [-9999, -9999]; };
 const llOf = k => C[k].g || (C[k].g = geo(C[k].x, C[k].y));
 const screenOfK = k => scrOf(...llOf(k));
@@ -411,9 +419,10 @@ const screenOfK = k => scrOf(...llOf(k));
 /* gesti: trascinare fa girare la Terra (con un po' di slancio), due dita o rotellina per avvicinarsi, un tocco è una scelta */
 const PT = new Map(), FL_ = { vx:0, vy:0, t:0 }; let pinch = null, moved = 0, down = null;
 const hold = ms => { spinAt = performance.now() + ms; };
-function turn(dx, dy){ const kk = Math.min(V.k, GL3.rOfK(V.k) * 1.6); V.lon -= dx / (kk * Math.max(.34, Math.cos(V.lat / 57.3))) * 57.3; V.lat += dy / kk * 57.3; }
+function turn(dx, dy){ if (FLAT()){ V.lon -= dx / V.k * 57.2958; V.lat = GL3.limy(Math.max(-GL3.YM + .01, Math.min(GL3.YM - .01, GL3.mil(V.lat) + dy / V.k))); return; } const kk = Math.min(V.k, GL3.rOfK(V.k) * 1.6); V.lon -= dx / (kk * Math.max(.34, Math.cos(V.lat / 57.3))) * 57.3; V.lat += dy / kk * 57.3; }
 function zoomAt(f, sx, sy){ GL3.sync(); const p = GL3.unproject(sx, sy); V.k = Math.max(kMin, Math.min(kMax, V.k * f)); GL3.sync();
-  if (p) for (let i = 0; i < 2; i++){ const q = GL3.unproject(sx, sy); if (!q) break; let d = p[0] - q[0]; d = ((d + 540) % 360) - 180; if (Math.abs(d) > 40) break; V.lon += d; V.lat = Math.max(-88, Math.min(88, V.lat + p[1] - q[1])); GL3.sync(); } hold(6000); apply(); }
+  if (FLAT()){ const q = GL3.unproject(sx, sy); if (p && q){ V.lon += ((p[0] - q[0] + 540) % 360) - 180; V.lat = GL3.limy(Math.max(-2.29, Math.min(2.29, GL3.mil(V.lat) + GL3.mil(p[1]) - GL3.mil(q[1])))); } }
+  else if (p) for (let i = 0; i < 2; i++){ const q = GL3.unproject(sx, sy); if (!q) break; let d = p[0] - q[0]; d = ((d + 540) % 360) - 180; if (Math.abs(d) > 40) break; V.lon += d; V.lat = Math.max(-88, Math.min(88, V.lat + p[1] - q[1])); GL3.sync(); } hold(6000); apply(); }
 function zoomBy(f){ const R = rect(), [cx, cy] = mid(R); goTo({ ...V, cx, cy, k: Math.max(kMin, Math.min(kMax, V.k * f)) }, 320); }
 mapEl.addEventListener("pointerdown", e => { cancelAnimationFrame(anim); mapEl.setPointerCapture(e.pointerId); PT.set(e.pointerId, [e.clientX, e.clientY]); hold(1e9); FL_.vx = FL_.vy = 0; if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   if (PT.size === 1){ moved = 0; down = { x:e.clientX, y:e.clientY, t:performance.now() }; } if (PT.size === 2){ const [a, b] = [...PT.values()]; pinch = { d:Math.hypot(a[0] - b[0], a[1] - b[1]), cx:(a[0] + b[0]) / 2, cy:(a[1] + b[1]) / 2 }; moved = 99; } });
@@ -438,6 +447,7 @@ function lakeDist(k, x, y, p, tol){
   boxOf(e).forEach((b, i) => { if (p[0] < b[0] - mx || p[0] > b[2] + mx || p[1] < b[1] - deg || p[1] > b[3] + deg) return; const r = e.rings[i];
     for (let j = 1, a = GL3.project(...r[0]); j < r.length; j++){ const q = GL3.project(...r[j]), dx = q[0] - a[0], dy = q[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); bd = Math.min(bd, Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y)); a = q; } });
   return bd; }
+const nascosto = k => !!TERR[k] && TERR[k][0] === "dip" && !(CLS[k] || {}).lit && HOV !== k; /* i territori dipendenti non hanno cerchietto finché non li scegli */
 const cliccabile = k => QS.has(k) || !!TERR[k] && !G && !MARI() && !REG(); /* i territori si toccano solo quando esplori */
 function hitAt(x, y){
   GL3.sync(); const p = GL3.unproject(x, y); if (!p) return null; const hits = [], tol = COARSE ? 15 : 9;
@@ -455,7 +465,7 @@ function hitAt(x, y){
   if (G && G.cur && hits.some(k => k === G.cur || subs(G.cur).includes(k))) return G.cur;
   /* gli stati piccoli hanno un cerchietto: se tocchi quello vince lui, anche dentro un altro stato (Vaticano, Monaco) */
   const near = !MARI() && hits.length ? (COARSE ? 12 : 8) : 0; if (hits.length && !near) return hits[0];
-  let best = null, bd = near || (COARSE ? 22 : 14); for (const k of MKS) if (cliccabile(k) && !CLS[k].off && (mkVis(k) || G && k === G.cur)){ const [sx, sy] = screenOfK(k), d = Math.hypot(sx - x, sy - y); if (d < (G && k === G.cur ? Math.max(bd, 16) : bd)){ bd = G && k === G.cur ? -1 : d; best = k; } }
+  let best = null, bd = near || (COARSE ? 22 : 14); for (const k of MKS) if (cliccabile(k) && !CLS[k].off && (mkVis(k) || G && k === G.cur)){ const [sx, sy] = screenOfK(k), d = Math.hypot(sx - x, sy - y); if (d < (G && k === G.cur ? Math.max(bd, 16) : nascosto(k) ? Math.min(bd, COARSE ? 14 : 9) : bd)){ bd = G && k === G.cur ? -1 : d; best = k; } }
   return best || hits[0] || null;
 }
 let HOV = null; function setHov(k){ if (k === HOV) return; const o = HOV; HOV = k; if (o) stile(o); if (k) stile(k); mapEl.style.cursor = k ? "pointer" : ""; }
@@ -473,6 +483,7 @@ const LIT = { tg:"#fbbf24", ok:"#34d399", ko:"#f43f5e", sel:"#ec4899", cont:TT.c
 function stile(k){
   const c = C[k], x = CLS[k] || {}, sat = S.opt.sat !== 0, mari = MARI(), hv = HOV === k && !x.lit; let f = hex("#ffffff", 0), l = hex("#ffffff", .42), w = .8;
   if (c.mar){ if (c.ln){ f[3] = 0; if (!mari){ l = hex(sat ? "#8ccaff" : "#4a8ae8", S.opt.noRiv ? 0 : sat ? .72 : .5); w = .85; } else { l = x.off ? hex("#5fb0ff", .16) : x.known ? hex("#2fe0a2") : x.rip ? hex("#ff5d82") : hex(x.hi || hv ? "#a9d4ff" : "#5fb0ff", .95); w = x.off ? .9 : x.hi || hv ? 2.4 : 1.6; } if (x.lit){ l = hex(LIT[x.lit]); w = 4; } }
+    else if (!mari){ f = hex(sat ? "#1d5fae" : "#2f66b8", S.opt.noLak ? 0 : sat ? .7 : .75); l = hex(sat ? "#8ccaff" : "#5b98ee", S.opt.noLak ? 0 : .6); }
     else { l = hex("#a0c8ff", x.off ? .1 : .3); f = x.off ? hex("#02060e", .5) : x.known ? hex("#10b981", .4) : x.rip ? hex("#e11d48", .42) : x.hi ? hex("#3b86f6", c.lg ? .5 : .24) : c.lg ? hex("#4a9dff", .32) : hex("#ffffff", 0); if (hv) f = hex("#ffffff", .15); if (x.lit) f = hex(LIT[x.lit], .58); } }
   else if (TERR[k] && TERR[k][0] === "polo" && !x.lit){ l[3] = 0; /* senza foto il ghiaccio va disegnato; nell'acqua l'Artide coprirebbe il mare */
     if (!sat && !(mari && k === "ARTIDE")) f = hex(REG() ? "#0c1220" : mari ? "#1a2334" : x.off ? "#141d30" : k === "AQ" ? "#3b4f72" : "#2b3d5c"); if (hv) f = hex(TT.polo[1], .25); if (x.cont) f = hex(TT.polo[1], .4); }
@@ -491,7 +502,7 @@ function paint(){
   if (REG()) for (const c of RS){ const off = !all && !inZone(c.k, zona); CLS[c.k] = { off, ...(off ? {} : st2(c.k)) }; }
   for (const c of M.c){ if (REG()){ CLS[c.k] = {}; continue; } const off = !mari && zona !== "mondo" && !all && !inZone(c.k, zona) && (c.q || !EX); CLS[c.k] = { off, nz: mari && !EX && S.opt.acqN === c.k, cont: EX && S.opt.cont && !mari && (c.q && CONT_N[c.c] || TERR[c.k]), ...(!mari && c.q && !off ? st2(c.k) : {}) }; }
   MKS = (mari ? MS.filter(c => c.a < 3 && !c.ln) : REG() ? RS.filter(c => c.a < 3) : M.c.filter(c => (c.q || EX && !G && TERR[c.k]) && c.a < 3)).map(c => c.k);
-  GL3.opt.sat = S.opt.sat !== 0; GL3.opt.pulse = null; GL3.show.acqua = mari; GL3.show.regioni = REG(); $("#credit").textContent = REG() ? "Immagini: NASA Blue Marble · Confini: ISTAT" : "Immagini: NASA Blue Marble"; GL3.show.fiumi = mari || !S.opt.noRiv; $("#credit").hidden = S.opt.sat === 0; stileAll(); GL3.ask(); drawTools();
+  GL3.opt.sat = S.opt.sat !== 0; GL3.opt.pulse = null; GL3.show.acqua = mari; GL3.show.regioni = REG(); GL3.show.laghi = mari || !S.opt.noLak; $("#credit").textContent = REG() ? "Immagini: NASA Blue Marble · Confini: ISTAT" : "Immagini: NASA Blue Marble"; GL3.show.fiumi = mari || !S.opt.noRiv; $("#credit").hidden = S.opt.sat === 0; stileAll(); GL3.ask(); drawTools();
 }
 function hl(k, cls, child){ if (!k || !CLS[k]) return; if (!child) for (const s of subs(k)) if (C[s]) hl(s, cls, true); CLS[k] = { lit: cls }; stile(k);
   if (!child && cls !== "ko"){ const h = hex(LIT[cls]); GL3.opt.pulse = { keys:[k, ...subs(k).filter(s => C[s])], col:[h[0] / 255, h[1] / 255, h[2] / 255], thin: !!C[k].ln, t: performance.now() }; } }
@@ -528,13 +539,18 @@ let W7 = {}; const w7 = t => { if (W7[t]) return W7[t]; octx.font = "italic 500 
 function drawOver(now){
   const W = innerWidth, H = innerHeight, r = Math.min(devicePixelRatio || 1, 2); if (over.width !== Math.round(W * r) || over.height !== Math.round(H * r)){ over.width = Math.round(W * r); over.height = Math.round(H * r); }
   octx.setTransform(r, 0, 0, r, 0, 0); octx.clearRect(0, 0, W, H);
-  if (!MARI() && !S.opt.noRiv) riverNames(W, H);
-  const rr = Math.max(3.4, Math.min(7.5, 2.6 + V.k / 720)); for (const k of MKS){ const x = CLS[k]; if (x.off || !mkVis(k)) continue; const [sx, sy] = screenOfK(k); if (sx < -20 || sx > W + 20 || sy < -20 || sy > H + 20) continue; const big = Math.sqrt(C[k].a) * V.k / 180 > 34; if (big) continue;
+  const used = []; if (!MARI() && !S.opt.noRiv) riverNames(W, H, used); if (!MARI() && !S.opt.noLak) lakeNames(W, H, used);
+  const rr = Math.max(3.4, Math.min(7.5, 2.6 + V.k / 720)); for (const k of MKS){ const x = CLS[k]; if (x.off || !mkVis(k) || nascosto(k)) continue; const [sx, sy] = screenOfK(k); if (sx < -20 || sx > W + 20 || sy < -20 || sy > H + 20) continue; const big = Math.sqrt(C[k].a) * V.k / 180 > 34; if (big) continue;
     const col = x.lit ? LIT[x.lit] : x.rip ? "#ff6b88" : x.known ? "#4be3ac" : x.cont ? (terr(k) ? terr(k)[1] : CONT_COL[C[k].c]) : HOV === k ? "#ffffff" : terr(k) && EX ? terr(k)[1] : "rgba(214,230,255,.72)"; octx.beginPath(); octx.arc(sx, sy, x.lit ? rr + 2 : rr, 0, 7); octx.lineWidth = x.lit ? 2.4 : 1.1; octx.strokeStyle = col; if (x.lit){ octx.globalAlpha = .35; octx.fillStyle = col; octx.fill(); octx.globalAlpha = 1; } octx.stroke(); }
   moveLabels();
 }
-function riverNames(W, H){
-  const K0 = Math.max(1400, Math.min(W / 1000, H / 520) * 972), fs = Math.min(40, 7 * V.k / K0), sc = fs / 7; if (fs < 5) return; const used = []; octx.font = `italic 500 ${fs}px Sora,sans-serif`; octx.textAlign = "center"; octx.lineJoin = "round"; octx.lineWidth = 2.4 * Math.min(sc, 2.4); octx.strokeStyle = "rgba(4,12,28,.8)"; octx.fillStyle = "#c2deff";
+/* nome del lago scritto sul lago, quando il lago è abbastanza grande sullo schermo */
+function lakeNames(W, H, used){ octx.textAlign = "center"; octx.lineJoin = "round"; octx.strokeStyle = "rgba(4,12,28,.8)"; octx.fillStyle = "#c2deff";
+  for (const c of MS) if (c.lg){ const w = Math.sqrt(c.a) * V.k / 180, t = w7(c.n).w / 7, fs = Math.min(17, w * 1.3 / t); if (fs < 6.5) continue; const q = GL3.project(...llOf(c.k)), h = t * fs / 2 + 3; if (q[2] < .05 || q[0] < -h || q[0] > W + h || q[1] < -20 || q[1] > H + 20) continue;
+    const bx = [q[0] - h, q[1] - fs * .7, q[0] + h, q[1] + fs * .7]; if (used.some(u => bx[0] < u[2] && bx[2] > u[0] && bx[1] < u[3] && bx[3] > u[1])) continue; used.push(bx);
+    octx.font = `italic 500 ${fs}px Sora,sans-serif`; octx.lineWidth = Math.max(2, fs * .28); octx.globalAlpha = Math.min(1, q[2] * 6); octx.strokeText(c.n, q[0], q[1] + fs * .35); octx.fillText(c.n, q[0], q[1] + fs * .35); octx.globalAlpha = 1; } }
+function riverNames(W, H, used){
+  const K0 = Math.max(1400, Math.min(W / 1000, H / 520) * 972), fs = Math.min(40, 7 * V.k / K0), sc = fs / 7; if (fs < 5) return; octx.font = `italic 500 ${fs}px Sora,sans-serif`; octx.textAlign = "center"; octx.lineJoin = "round"; octx.lineWidth = 2.4 * Math.min(sc, 2.4); octx.strokeStyle = "rgba(4,12,28,.8)"; octx.fillStyle = "#c2deff";
   for (const c of MS){ const R0 = RPTS[c.k]; if (!R0) continue; const q0 = GL3.proj3(R0.v); if (q0[2] < .05 || q0[0] < -60 || q0[1] < -30 || q0[0] > W + 60 || q0[1] > H + 30) continue; const t = w7(c.n), need = (t.w + 8) * sc, P = R0.pts, pr = i => GL3.proj3(P[i]);
     let a = R0.m, b = R0.m, la = 0, lb = 0; const L = [pr(a)], back = []; for (let p = L[0]; a > 0 && la < need / 2;){ const q = pr(--a); la += Math.hypot(q[0] - p[0], q[1] - p[1]); back.push(q); p = q; } for (let p = L[0]; b < P.length - 1 && lb < need / 2;){ const q = pr(++b); lb += Math.hypot(q[0] - p[0], q[1] - p[1]); L.push(q); p = q; }
     if (la + lb < need * .3) continue; let seg = [...back.reverse(), ...L]; if (seg[0][0] > seg[seg.length - 1][0]) seg.reverse(); const xs = seg.map(q => q[0]), ys = seg.map(q => q[1]), bx = [Math.min(...xs) - 3 * sc, Math.min(...ys) - 9 * sc, Math.max(...xs) + 3 * sc, Math.max(...ys) + 3 * sc]; if (used.some(u => bx[0] < u[2] && bx[2] > u[0] && bx[1] < u[3] && bx[3] > u[1])) continue; used.push(bx);
@@ -545,13 +561,13 @@ function riverNames(W, H){
     const ln = [0]; for (let i = 1; i < sm.length; i++) ln.push(ln[i - 1] + Math.hypot(sm[i][0] - sm[i - 1][0], sm[i][1] - sm[i - 1][1])); let s = (ln[ln.length - 1] - t.w * sc) / 2, j = 1; const put = []; [...c.n].forEach((ch, i) => { const w = t.a[i] * sc; s += w / 2; while (j < ln.length - 1 && ln[j] < s) j++; const f = (s - ln[j - 1]) / (ln[j] - ln[j - 1] || 1), A = sm[j - 1], Bq = sm[j]; put.push([ch, A[0] + (Bq[0] - A[0]) * f, A[1] + (Bq[1] - A[1]) * f, Math.atan2(Bq[1] - A[1], Bq[0] - A[0])]); s += w / 2; });
     octx.globalAlpha = Math.min(1, q0[2] * 6, (fs - 5) * .8 + .3); for (const m of ["strokeText", "fillText"]) for (const [ch, x, y, an] of put){ octx.save(); octx.translate(x, y); octx.rotate(an); octx[m](ch, 0, -2.8 * sc); octx.restore(); } octx.globalAlpha = 1; } }
 /* nel menu la Terra gira piano da sola; si ferma appena la tocchi */
-let lastT = 0, spinT = 0; GL3.onFrame = now => { const dt = Math.min(50, now - lastT); lastT = now; const on = !G && !EX && $("#end").hidden && S.opt.giro !== 0 && !CALM && zonaNow().replace("acqua|tutto|", "mondo") === "mondo" && document.visibilityState === "visible" && !(PHONE() && $("#home").classList.contains("up")); if (!on) return false; if (now <= spinAt){ if (!spinT && spinAt - now < 1e6) spinT = setTimeout(() => { spinT = 0; GL3.ask(); }, spinAt - now + 20); return false; } V.lon = ((V.lon + dt * .0034 + 540) % 360) - 180; return true; };
+let lastT = 0, spinT = 0; GL3.onFrame = now => { const dt = Math.min(50, now - lastT); lastT = now; const on = !FLAT() && !G && !EX && $("#end").hidden && S.opt.giro !== 0 && !CALM && zonaNow().replace("acqua|tutto|", "mondo") === "mondo" && document.visibilityState === "visible" && !(PHONE() && $("#home").classList.contains("up")); if (!on) return false; if (now <= spinAt){ if (!spinT && spinAt - now < 1e6) spinT = setTimeout(() => { spinT = 0; GL3.ask(); }, spinAt - now + 20); return false; } V.lon = ((V.lon + dt * .0034 + 540) % 360) - 180; return true; };
 GL3.after = drawOver;
 
 
 /* ============ menu: quattro sezioni ============ */
 const IC = { gioca:'<path d="M7 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8a.8.8 0 0 0-1.2.7Z"/>', esplora:'<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>', progressi:'<path d="M5 20v-7M12 20V4M19 20v-11"/>', mappa:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
-  sat:'<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.8 5.300 3.800 8.500s-1.200 6.100-3.800 8.500c-2.600-2.400-3.800-5.300-3.800-8.500S9.400 5.900 12 3.500"/>', fiumi:'<path d="M3 8c2 0 2-1.500 4.500-1.500S10 8 12 8s2-1.500 4.500-1.500S19 8 21 8M3 13c2 0 2-1.500 4.500-1.500S10 13 12 13s2-1.500 4.500-1.500S19 13 21 13M3 18c2 0 2-1.500 4.500-1.500S10 18 12 18s2-1.500 4.500-1.500S19 18 21 18"/>', cap:'<path d="M12 21s6.500-6 6.500-11a6.500 6.500 0 0 0-13 0c0 5 6.500 11 6.500 11Z"/><circle cx="12" cy="10" r="2.200"/>', cont:'<path d="m12 4 8.500 4.500L12 13 3.500 8.500 12 4ZM3.500 13 12 17.500 20.500 13"/>',
+  sat:'<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.8 5.300 3.800 8.500s-1.200 6.100-3.800 8.500c-2.600-2.400-3.800-5.300-3.800-8.500S9.400 5.900 12 3.500"/>', fiumi:'<path d="M3 8c2 0 2-1.500 4.500-1.500S10 8 12 8s2-1.500 4.500-1.500S19 8 21 8M3 13c2 0 2-1.500 4.500-1.500S10 13 12 13s2-1.500 4.500-1.500S19 13 21 13M3 18c2 0 2-1.500 4.500-1.500S10 18 12 18s2-1.500 4.500-1.500S19 18 21 18"/>', laghi:'<path d="M12 3.500c3.600 4.300 5.700 7.200 5.700 10.200a5.700 5.700 0 0 1-11.400 0c0-3 2.100-5.900 5.700-10.200Z"/>', cap:'<path d="M12 21s6.500-6 6.500-11a6.500 6.500 0 0 0-13 0c0 5 6.500 11 6.500 11Z"/><circle cx="12" cy="10" r="2.200"/>', cont:'<path d="m12 4 8.500 4.500L12 13 3.500 8.500 12 4ZM3.500 13 12 17.500 20.500 13"/>',
   piu:'<path d="M12 5v14M5 12h14"/>', meno:'<path d="M5 12h14"/>', inq:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', freccia:'<path d="m9 5 7 7-7 7"/>', chiudi:'<path d="M6 6l12 12M18 6 6 18"/>' };
 const ico = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
 let TAB = "gioca", QRY = "", LASTZ = "";
@@ -560,14 +576,19 @@ let TOOLS = "";
 /* il tasto della capitale c'è solo quando c'è una capitale da mostrare (nazione o regione scelta, risposta data) */
 function drawTools(){
   const b = (k, on, fn, t) => `<button class="${on ? "" : "off"}" onclick="${fn}" aria-label="${t}" aria-pressed="${!!on}" title="${t}">${ico(k)}</button>`, m = MARI();
-  const h = `<div class="grp glass">${b("sat", S.opt.sat !== 0, "tog('sat')", "Foto satellitare")}${m ? "" : b("fiumi", !S.opt.noRiv, "tog('noRiv')", "Fiumi")}${EX && !m && !REG() ? b("cont", S.opt.cont, "tog('cont')", "Colori dei continenti") : ""}${CAPDOT ? b("cap", !S.opt.noCap, "tog('noCap')", REG() ? "Pallino del capoluogo" : "Pallino della capitale") : ""}</div>
-    <div class="grp glass"><button class="z" onclick="zoomBy(1.7)" aria-label="Ingrandisci" title="Ingrandisci">${ico("piu")}</button><button class="z" onclick="zoomBy(1/1.7)" aria-label="Rimpicciolisci" title="Rimpicciolisci">${ico("meno")}</button><button onclick="reframe()" aria-label="Inquadra" title="Inquadra">${ico("inq")}</button></div>`;
+  const h = `<div class="grp glass">${b("sat", S.opt.sat !== 0, "tog('sat')", "Foto satellitare")}${m ? "" : b("fiumi", !S.opt.noRiv, "tog('noRiv')", "Fiumi") + b("laghi", !S.opt.noLak, "tog('noLak')", "Laghi")}${EX && !m && !REG() ? b("cont", S.opt.cont, "tog('cont')", "Colori dei continenti") : ""}${CAPDOT ? b("cap", !S.opt.noCap, "tog('noCap')", REG() ? "Pallino del capoluogo" : "Pallino della capitale") : ""}</div>
+    <div class="grp glass"><button class="z" onclick="zoomBy(1.7)" aria-label="Ingrandisci" title="Ingrandisci">${ico("piu")}</button><button class="z" onclick="zoomBy(1/1.7)" aria-label="Rimpicciolisci" title="Rimpicciolisci">${ico("meno")}</button><button onclick="reframe()" aria-label="Inquadra" title="Inquadra">${ico("inq")}</button><button class="d2" onclick="tog('flat')" aria-label="${FLAT() ? "Torna al globo in 3D" : "Passa alla carta in 2D"}" title="${FLAT() ? "Globo in 3D" : "Carta in 2D"}">${FLAT() ? "3D" : "2D"}</button></div>`;
   if (h !== TOOLS) $("#tools").innerHTML = TOOLS = h; /* se non cambia niente non lo riscrivo: un tasto sostituito mentre lo premi perderebbe il clic */
 }
+const HINT_MOVE = () => REG() || FLAT() ? "Sposta e ingrandisci la carta" : "Gira e ingrandisci la Terra";
 /* interruttori: i colori accesi della domanda in corso non si toccano */
 function tog(k){ if (k === "sat" || k === "giro") S.opt[k] = S.opt[k] === 0 ? 1 : 0; else S.opt[k] = S.opt[k] ? 0 : 1; save();
   if (k === "cont"){ const e = EX && EX.k; paint(); if (e) hl(e, "sel"); return; } /* la nazione scelta resta scelta */
-  GL3.opt.sat = S.opt.sat !== 0; GL3.show.fiumi = MARI() || !S.opt.noRiv; $("#credit").hidden = S.opt.sat === 0; stileAll(); placeLabels(); drawTools(); GL3.ask(); if (!$("#home").hidden && TAB === "mappa") home(); }
+  if (k === "flat"){ /* stesso punto e stesso ingrandimento; se si vedeva tutto il mondo, si continua a vederlo tutto */
+    cancelAnimationFrame(anim); FL_.vx = FL_.vy = 0; const f = FLAT(), c = Math.max(.35, Math.cos(V.lat / 71.6)), R = rect(); S.opt.flat = f ? 0 : 1; const tutto = V.k < globeView().k * 1.25; S.opt.flat = f ? 1 : 0;
+    GL3.opt.flat = f; setMin(); const g = globeView(V.lon, f ? 12 : V.lat); Object.assign(V, inCarta(tutto ? g : { ...V, cx: mid(R)[0], cy: mid(R)[1], k: Math.max(g.k, Math.min(kMax, f ? V.k * c : V.k / c)) })); GL3.sync(); for (const q in LPOS) delete LPOS[q];
+    if (!CALM) $("#gl").animate([{ opacity:.1 }, { opacity:1 }], { duration:320, easing:"ease-out" }); const h = $("#ans .hint"); if (h) h.innerHTML = h.innerHTML.replace(/^(Gira e ingrandisci la Terra|Sposta e ingrandisci la carta)/, HINT_MOVE()); hold(G || EX ? 1e9 : 6000); }
+  GL3.opt.sat = S.opt.sat !== 0; GL3.show.laghi = MARI() || !S.opt.noLak; GL3.show.fiumi = MARI() || !S.opt.noRiv; $("#credit").hidden = S.opt.sat === 0; stileAll(); placeLabels(); drawTools(); GL3.ask(); if (!$("#home").hidden && TAB === "mappa") home(); }
 /* Esplora: il menu sparisce e resta solo il globo; la freccetta in alto a sinistra lo riporta */
 function backBtn(){ const on = !!(EX && $("#home").hidden); $("#back").hidden = !on; document.documentElement.classList.toggle("free", on); }
 function hideMenu(){ sheetUp(false); $("#home").hidden = true; backBtn(); if (EX && !EX.k) requestAnimationFrame(() => goTo(exView())); }
@@ -621,8 +642,8 @@ function vProgressi(mari, z, rip){
     <div class="sync" id="sync"><i></i><span></span></div>`; }
 function vMappa(mari){
   const sw = (k, on, t, d) => `<div class="set"><span>${t}<small>${d}</small></span><button class="sw ${on ? "on" : ""}" role="switch" aria-checked="${!!on}" aria-label="${t}" onclick="tog('${k}')"></button></div>`;
-  return `<section><h2>Aspetto</h2>${sw("sat", S.opt.sat !== 0, "Foto satellitare", "Spenta: carta scura con le nazioni a tinta unita")}${sw("giro", S.opt.giro !== 0, "Rotazione", "La Terra gira piano quando sei nel menu")}</section>
-    ${mari ? "" : `<section><h2>Cosa si vede</h2>${sw("noRiv", !S.opt.noRiv, "Fiumi", "Linee e nomi, che crescono con lo zoom")}</section>`}
+  return `<section><h2>Aspetto</h2>${sw("sat", S.opt.sat !== 0, "Foto satellitare", "Spenta: carta scura con le nazioni a tinta unita")}${sw("flat", FLAT(), "Carta in 2D", "La Terra distesa, da spostare in ogni direzione")}${FLAT() ? "" : sw("giro", S.opt.giro !== 0, "Rotazione", "La Terra gira piano quando sei nel menu")}</section>
+    ${mari ? "" : `<section><h2>Cosa si vede</h2>${sw("noRiv", !S.opt.noRiv, "Fiumi", "Linee e nomi, che crescono con lo zoom")}${sw("noLak", !S.opt.noLak, "Laghi", "Colore e nomi, che compaiono con lo zoom")}</section>`}
     <section><h2>Colori sul globo</h2><div class="leg" style="margin:0"><span><i style="background:#10b981"></i>La conosci</span><span><i style="background:#f0355c"></i>Da ripassare</span><span><i style="background:#ec4899"></i>Scelta in Esplora</span><span><i style="background:#fbbf24"></i>Quella chiesta</span></div></section>`; }
 /* pannello allargato: copre il globo, quindi anche i suoi tasti spariscono */
 const sheetUp = on => { $("#home").classList.toggle("up", on); document.body.classList.toggle("up", on); };
@@ -671,7 +692,7 @@ function next(){
   } else {
     const ask = G.hint === "flag" ? `Di chi è questa bandiera?<img class="qflag" src="${FLAG(G.cur)}" alt="">` : G.hint === "cap" ? `Dov'è la ${naz()} con ${capi()} <em>${esc(CAP[G.cur])}</em>?` : `D${dovE(G.cur)}${artNome(G.cur)}<em>${esc(C[G.cur].n)}</em>?`;
     $("#qbar").innerHTML = `<div class="q"><small>${prog}</small><b>${ask}</b><div class="bar"><i style="width:${pct}%"></i></div>${stp}</div>${exitBtn()}`;
-    $("#ans").innerHTML = `<div class="hint">${REG() ? "Sposta e ingrandisci la carta" : "Gira e ingrandisci la Terra"}, poi tocca ${!MARI() ? "la " + naz() : C[G.cur].ln ? "il fiume" : C[G.cur].lg ? "il lago" : "il punto giusto"}.</div><div class="row"><button class="btn grow" onclick="answerDove(null)">Non lo so</button></div>`;
+    $("#ans").innerHTML = `<div class="hint">${HINT_MOVE()}, poi tocca ${!MARI() ? "la " + naz() : C[G.cur].ln ? "il fiume" : C[G.cur].lg ? "il lago" : "il punto giusto"}.</div><div class="row"><button class="btn grow" onclick="answerDove(null)">Non lo so</button></div>`;
     { const z0 = G.zona; requestAnimationFrame(() => goTo(zoneView(z0))); }
   }
 }
@@ -935,17 +956,17 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 
 
 /* ============ avvio ============ */
-addEventListener("resize", () => { if (!M) return; GL3.resize(); kMin = globeView().k * .55; goTo(G || EX && EX.k ? { ...V, cx: mid(rect())[0], cy: mid(rect())[1] } : zoneView(EX ? "mondo" : zonaNow()), 0); });
+addEventListener("resize", () => { if (!M) return; GL3.resize(); setMin(); goTo(G || EX && EX.k ? { ...V, cx: mid(rect())[0], cy: mid(rect())[1] } : zoneView(EX ? "mondo" : zonaNow()), 0); });
 (async function init(){
   const no = t => { $("#load").textContent = t; };
   if (!GL3.init($("#gl"))) return no("Questo browser non riesce a mostrare il globo 3D. Prova con un browser aggiornato.");
   const im = new Image(), foto = new Promise(ok => { im.onload = () => { GL3.photo(im); ok(); }; im.onerror = ok; }); im.src = "satellite.jpg";
   try { M = await (await fetch("mappa.json")).json(); try { MS = await (await fetch("acqua.json")).json(); } catch(e){ MS = []; } try { RS = await (await fetch("regioni.json")).json(); } catch(e){ RS = []; } } catch(e){ return no("Non riesco a caricare la mappa. Controlla la connessione e riapri."); }
-  for (const c of M.c){ C[c.k] = c; GL3.add(c.k, "c", parse(c.d)); } for (const c of MS){ c.mar = true; C[c.k] = c; GL3.add(c.k, c.ln ? "r" : "s", parse(c.d)); } for (const c of RS){ c.reg = true; C[c.k] = c; GL3.add(c.k, "p", parse(c.d)); }
+  for (const c of M.c){ C[c.k] = c; GL3.add(c.k, "c", parse(c.d)); } for (const c of MS){ c.mar = true; C[c.k] = c; GL3.add(c.k, c.ln ? "r" : c.lg ? "l" : "s", parse(c.d)); } for (const c of RS){ c.reg = true; C[c.k] = c; GL3.add(c.k, "p", parse(c.d)); }
   if (REG() && !RS.length) S.opt.tema = "nazioni";
   if (S.opt.acqN && !C[S.opt.acqN]) S.opt.acqN = ""; NQ = M.c.filter(c => c.q).map(c => c.k); setQ();
-  GL3.build(["c"], "terra"); GL3.build(["r"], "fiumi"); if (MARI()) GL3.build(["s"], "acqua"); if (REG()) GL3.build(["p"], "regioni"); riverPts();
-  $("#home").hidden = false; kMin = globeView().k * .55; Object.assign(V, globeView(12, 20)); await Promise.race([foto, new Promise(r => setTimeout(r, 2500))]);
+  GL3.build(["c"], "terra"); GL3.build(["r"], "fiumi"); GL3.build(["l"], "laghi"); if (MARI()) GL3.build(["s"], "acqua"); if (REG()) GL3.build(["p"], "regioni"); riverPts();
+  $("#home").hidden = false; GL3.opt.flat = FLAT(); setMin(); Object.assign(V, globeView(12, 20)); await Promise.race([foto, new Promise(r => setTimeout(r, 2500))]);
   home(); syncSoon(400); $("#load").classList.add("go"); setTimeout(() => $("#load").remove(), 900); if (document.fonts) document.fonts.ready.then(() => { W7 = {}; GL3.ask(); });
 })();
 
