@@ -46,6 +46,8 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .tools button.off{color:var(--faint)} .tools button.off::after{content:"";position:absolute;width:24px;height:1.8px;background:currentColor;transform:rotate(-45deg);border-radius:2px;box-shadow:0 0 0 1.6px #000}
 @media (hover:hover){ .tools button:hover{background:var(--up-2)} }
 
+#back{position:fixed;z-index:6;left:20px;top:20px;width:46px;height:46px;border-radius:15px;display:grid;place-items:center} html.free #credit{top:auto;bottom:5px}
+@media (hover:hover){ #back:hover{background:#1a1a1a} }
 /* ---------- pannello ---------- */
 #home{background:#000;position:fixed;z-index:6;left:20px;top:20px;bottom:20px;width:416px;border-radius:26px;display:flex;flex-direction:column;overflow:hidden}
 .phead{padding:20px 22px 0;display:flex;align-items:center;gap:14px;flex:none}
@@ -144,6 +146,7 @@ body.explore #excard{left:auto;right:86px;transform:none;bottom:28px}
   .tools{right:10px;top:calc(12px + var(--safe-t));transform:none;gap:8px;flex-direction:row-reverse;align-items:flex-start} body.up .tools{visibility:hidden} .tools button{width:44px;height:44px} body.play .tools,body.exsel .tools{top:calc(118px + var(--safe-t))} body.exsel .tools{top:calc(12px + var(--safe-t))} .tools .z{display:none}
   #qbar{top:calc(10px + var(--safe-t));width:calc(100% - 20px);padding:11px 11px 12px 16px;border-radius:19px} #qbar .q b{font-size:18px}
   #ans,#excard,#end{bottom:calc(10px + var(--safe-b));width:calc(100% - 20px);border-radius:20px} #ans{padding:11px} .opt{font-size:14px;min-height:48px;padding:9px 10px} .flag img{height:60px} .facts div{grid-template-columns:88px 1fr}
+  #back{left:10px;top:calc(12px + var(--safe-t))}
   #credit{left:10px;right:auto;bottom:auto;top:calc(5px + var(--safe-t));font-size:9.5px}
 }
 @media (max-width:900px) and (min-width:600px) and (orientation:portrait){ .cards{grid-template-columns:repeat(2,1fr)} }
@@ -155,6 +158,7 @@ body.explore #excard{left:auto;right:86px;transform:none;bottom:28px}
 <div id="map" aria-label="Globo terrestre"><canvas id="gl"></canvas><canvas id="over"></canvas></div>
 <div id="labels"></div><div id="tip"></div><div id="credit">Immagini: NASA Blue Marble</div>
 <div class="tools" id="tools"></div>
+<button id="back" class="glass" onclick="showMenu()" aria-label="Apri il menu" title="Menu" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
 <aside id="home" class="glass" hidden></aside>
 <div id="qbar" class="glass" hidden></div>
 <div id="ans" class="glass" hidden></div>
@@ -462,7 +466,11 @@ function drawTools(){
 function tog(k){ if (k === "sat" || k === "giro") S.opt[k] = S.opt[k] === 0 ? 1 : 0; else S.opt[k] = S.opt[k] ? 0 : 1; save();
   if (k === "cont"){ const e = EX && EX.k; paint(); if (e) hl(e, "sel"); return; } /* la nazione scelta resta scelta */
   GL3.opt.sat = S.opt.sat !== 0; GL3.show.fiumi = MARI() || !S.opt.noRiv; $("#credit").hidden = S.opt.sat === 0; for (const c of M.c) stile(c.k); for (const c of MS) stile(c.k); placeLabels(); drawTools(); GL3.ask(); if (!$("#home").hidden && TAB === "mappa") home(); }
-function showOnly(...ids){ for (const id of ["home", "qbar", "ans", "end", "excard"]) $("#" + id).hidden = !ids.includes(id); }
+/* Esplora: il menu sparisce e resta solo il globo; la freccetta in alto a sinistra lo riporta */
+function backBtn(){ const on = !!(EX && $("#home").hidden); $("#back").hidden = !on; document.documentElement.classList.toggle("free", on); }
+function hideMenu(){ sheetUp(false); $("#home").hidden = true; backBtn(); if (EX && !EX.k) requestAnimationFrame(() => goTo(globeView())); }
+function showMenu(){ if (!EX) return; if (PHONE() && EX.k) clearPick(); $("#home").hidden = false; backBtn(); markIt(); goTo(EX.k ? focusView(EX.k) : globeView()); }
+function showOnly(...ids){ for (const id of ["home", "qbar", "ans", "end", "excard"]) $("#" + id).hidden = !ids.includes(id); backBtn(); }
 /* sagome vere per le schede dei giochi: cambiano a ogni visita */
 let PICKS = null;
 function picks(){ const z = zonaNow(), key = S.opt.tema + z; if (PICKS && PICKS.key === key) return PICKS; const m = MARI(), ok = Q.filter(k => inZone(k, z) && !C[k].ln && C[k].a > (m ? 40 : 25) && C[k].a < 1500 && C[k].b[2] - C[k].b[0] < 90), all = shuffle((ok.length > 6 ? ok : Q.filter(k => !C[k].ln && C[k].a > 25 && C[k].a < 1500)).slice()); return PICKS = { key, k: all }; }
@@ -477,7 +485,7 @@ function home(){
     <div class="pbody" data-t="${TAB + S.opt.tema}">${{ gioca:vGioca, esplora:vEsplora, progressi:vProgressi, mappa:vMappa }[TAB](mari, z, rip)}</div>`;
   $(".pbody").scrollTop = top; bindGrab(); renderSync(); const zz = EX ? "mondo" : z; if (back || zz !== LASTZ){ LASTZ = zz; requestAnimationFrame(() => goTo(zoneView(zz))); }
 }
-function setTab(t){ if (TAB === t) return; TAB = t; home(); }
+function setTab(t){ if (TAB === t && t !== "esplora") return; if (TAB !== t || !EX){ TAB = t; home(); } if (t === "esplora") hideMenu(); }
 function zoneBtns(){ const z = S.opt.zona; return Object.entries(ZONE).map(([k, t]) => { const ks = NQ.filter(x => inZone1(x, k)), kn = ks.filter(isKnown).length, on = k === "mondo" ? z === "mondo" : z.split("+").includes(k); return `<button class="zone ${on ? "on" : ""}" style="--zc:${CONT_COL[k] || "var(--sky)"}" aria-pressed="${on}" onclick="togZona('${k}')"><span><b>${t.replace("Nord e Centro America", "Nord America")}</b><em>${kn}/${ks.length}</em></span><i><u style="width:${pct(kn, ks.length)}%"></u></i></button>`; }).join(""); }
 const ripN = () => Q.filter(ripSt).length + Q.filter(ripCap).length;
 const ripTxt = () => { const a = Q.filter(ripSt).length, b = Q.filter(ripCap).length; return MARI() ? `${a} tra mari e fiumi` : [a ? a + (a === 1 ? " stato" : " stati") : "", b ? b + (b === 1 ? " capitale" : " capitali") : ""].filter(Boolean).join(" e "); };
@@ -760,12 +768,14 @@ function cbEnd(){
 /* ============ esplora ============ */
 let EX = null;
 function explore(k){ G = null; TAB = "esplora"; if (!EX || $("#home").hidden && !PHONE() || !$("#end").hidden){ EX = { k:null }; home(); } sheetUp(false); if (k) exPick(k, true); }
-function exClose(){ if (!EX) return; EX.k = null; CAPDOT = null; $("#excard").hidden = true; $("#home").hidden = false; document.body.className = SHEET() ? "home up" : "home"; setLabels([]); paint(); markIt(); goTo(globeView()); }
+function clearPick(){ EX.k = null; CAPDOT = null; $("#excard").hidden = true; document.body.className = SHEET() ? "home up" : "home"; setLabels([]); paint(); markIt(); }
+/* chiudi la scheda: resti dove sei, con o senza menu */
+function exClose(){ if (!EX) return; clearPick(); backBtn(); goTo(globeView()); }
 function markIt(){ document.querySelectorAll(".it.on").forEach(b => b.classList.remove("on")); const b = EX && EX.k && document.querySelector(`.it[data-k="${EX.k}"]`); if (b) b.classList.add("on"); }
 function exPick(k, zoom){
   if (!k || !C[k]){ if (EX.k) exClose(); return; }
-  paint(); const c = C[k]; EX.k = k; markIt(); if (!QS.has(k)){ CAPDOT = null; $("#excard").hidden = true; if (PHONE()) $("#home").hidden = false; setLabels([{ k, t:c.n, sub:"territorio, non è nel gioco" }]); return; }
-  hl(k, "sel"); const x = st(k); CAPDOT = !c.mar && CAPLL[k] ? k : null; $("#excard").hidden = false; document.body.className = "explore exsel"; if (PHONE()) $("#home").hidden = true;
+  paint(); const c = C[k]; EX.k = k; markIt(); if (!QS.has(k)){ CAPDOT = null; $("#excard").hidden = true; backBtn(); setLabels([{ k, t:c.n, sub:"territorio, non è nel gioco" }]); return; }
+  hl(k, "sel"); const x = st(k); CAPDOT = !c.mar && CAPLL[k] ? k : null; $("#excard").hidden = false; document.body.className = "explore exsel"; if (PHONE()) $("#home").hidden = true; backBtn();
   const sc = (o, t) => o && (o.ok || o.ko) ? `<div><dt>${t}</dt><dd class="sc">${o.ok} giuste, ${o.ko} sbagliate</dd></div>` : "";
   $("#excard").innerHTML = `<div class="exh">${c.mar ? "" : `<img src="${FLAG(k)}" alt="Bandiera">`}<div><b>${esc(c.n)}</b>${contPill(k)}</div><button class="x" onclick="exClose()" aria-label="Chiudi">${ico("chiudi")}</button></div>
     <dl class="facts">${!c.mar && CAP[k] ? `<div><dt>Capitale</dt><dd>${esc(CAP[k])}${CAP_NOTE[k] ? `<small>${esc(CAP_NOTE[k])}</small>` : ""}</dd></div>` : ""}${c.mar && c.p && c.p.length ? `<div><dt>${c.ln ? "Attraversa" : "Bagna"}</dt><dd>${c.p.filter(x => C[x]).map(x => esc(C[x].n)).sort((a, b) => a.localeCompare(b, "it")).join(", ")}</dd></div>` : ""}${sc(x, c.mar ? "Risposte" : "Nazione")}${c.mar ? "" : sc((S.cap || {})[k], "Capitale") + sc((S.flag || {})[k], "Bandiera")}</dl>
