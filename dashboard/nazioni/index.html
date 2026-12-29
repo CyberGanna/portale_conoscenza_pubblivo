@@ -172,6 +172,10 @@ body.explore #excard{left:auto;right:86px;transform:none;bottom:28px}
 <script src="globo.js?v=166"></script>
 <script>
 "use strict";
+/* dentro la dashboard sopra e sotto c'è già la sua barra: tolgo dal margine di sicurezza dell'iPhone lo spazio che occupa lei */
+function margini(){ let a = 0, b = 0; try { const f = window.frameElement; if (f){ const r = f.getBoundingClientRect(); if (!r.width) return; a = Math.max(0, r.top); b = Math.max(0, window.parent.innerHeight - r.bottom); } } catch(e) {}
+  for (const [k, s, v] of [["--safe-t", "top", a], ["--safe-b", "bottom", b]]) document.documentElement.style.setProperty(k, `max(0px, env(safe-area-inset-${s},0px) - ${Math.round(v)}px)`); }
+margini(); for (const t of [400, 1200, 3000]) setTimeout(margini, t); addEventListener("resize", margini); addEventListener("load", margini); addEventListener("pointerdown", margini, true);
 /* ============ dati ============ */
 const ZONE = { mondo:"Tutto il mondo", eu:"Europa", as:"Asia", af:"Africa", na:"Nord e Centro America", sa:"Sud America", oc:"Oceania", isole:"Isole" };
 /* nazioni che stanno tutte su isole (anche quelle che dividono un'isola con un vicino, come Haiti o Irlanda) */
@@ -485,7 +489,7 @@ function paint(){
   for (const c of MS){ const off = acq && !inAcq(c.k, zona); CLS[c.k] = { off, hi: acq && !off && prog && zona !== "acqua|tutto|", ...(mari && !off ? st2(c.k) : {}) }; }
   if (REG()) for (const c of RS){ const off = !all && !inZone(c.k, zona); CLS[c.k] = { off, ...(off ? {} : st2(c.k)) }; }
   for (const c of M.c){ if (REG()){ CLS[c.k] = {}; continue; } const off = !mari && zona !== "mondo" && !all && !inZone(c.k, zona) && (c.q || !EX); CLS[c.k] = { off, nz: mari && !EX && S.opt.acqN === c.k, cont: EX && S.opt.cont && !mari && (c.q && CONT_N[c.c] || TERR[c.k]), ...(!mari && c.q && !off ? st2(c.k) : {}) }; }
-  MKS = (mari ? MS.filter(c => c.a < 3 && !c.ln) : REG() ? RS.filter(c => c.a < 3) : M.c.filter(c => (c.q || EX && TERR[c.k]) && c.a < 3)).map(c => c.k);
+  MKS = (mari ? MS.filter(c => c.a < 3 && !c.ln) : REG() ? RS.filter(c => c.a < 3) : M.c.filter(c => (c.q || EX && !G && TERR[c.k]) && c.a < 3)).map(c => c.k);
   GL3.opt.sat = S.opt.sat !== 0; GL3.opt.pulse = null; GL3.show.acqua = mari; GL3.show.regioni = REG(); $("#credit").textContent = REG() ? "Immagini: NASA Blue Marble · Confini: ISTAT" : "Immagini: NASA Blue Marble"; GL3.show.fiumi = mari || !S.opt.noRiv; $("#credit").hidden = S.opt.sat === 0; stileAll(); GL3.ask(); drawTools();
 }
 function hl(k, cls, child){ if (!k || !CLS[k]) return; if (!child) for (const s of subs(k)) if (C[s]) hl(s, cls, true); CLS[k] = { lit: cls }; stile(k);
@@ -868,6 +872,9 @@ function cbEnd(){
 let EX = null;
 function explore(k){ G = null; TAB = "esplora"; if (!EX || $("#home").hidden && !PHONE() || !$("#end").hidden){ EX = { k:null }; home(); } sheetUp(false); if (k) exPick(k, true); }
 function clearPick(){ EX.k = null; CAPDOT = null; $("#excard").hidden = true; document.body.className = SHEET() ? "home up" : "home"; setLabels([]); paint(); markIt(); }
+/* fino a 4 nazioni i nomi si leggono subito, se sono di più stanno dietro un pulsante */
+function bagnaHtml(c){ const l = c.mar && c.p ? c.p.filter(x => C[x]).map(x => esc(C[x].n)).sort((a, b) => a.localeCompare(b, "it")) : []; if (!l.length) return ""; const n = l.join(", ");
+  return `<div class="bagna"><dt>${c.ln ? "Attraversa" : "Bagna"}</dt><dd>${l.length <= 4 ? n : `<button class="chip" aria-expanded="false" onclick="const o=this.getAttribute('aria-expanded')!=='true';this.setAttribute('aria-expanded',o);this.nextElementSibling.hidden=!o;this.textContent=o?'Nascondi':'Mostra ${l.length} nazioni'">Mostra ${l.length} nazioni</button><span class="blist" hidden>${n}</span>`}</dd></div>`; }
 const terrIco = k => `<span class="mini">${TERR[k][0] === "polo" ? "<i style=\"font-style:normal;font-size:1.6em\">❄️</i>" : sil(k, terr(k)[1])}</span>`;
 /* chiudi la scheda: resti dove sei, con lo stesso zoom, con o senza menu */
 function exClose(){ if (!EX) return; clearPick(); backBtn(); }
@@ -877,9 +884,9 @@ function exPick(k, zoom){
   paint(); const c = C[k]; EX.k = k; markIt(); if (!cliccabile(k)){ CAPDOT = null; $("#excard").hidden = true; backBtn(); setLabels([{ k, t:c.n, sub:"territorio, non è nel gioco" }]); return; }
   const tr = !c.mar && !c.reg && TERR[k]; hl(k, tr ? tr[0] : "sel"); const x = st(k); CAPDOT = !c.mar && CAPLL[k] ? k : null; $("#excard").hidden = false; document.body.className = "explore exsel"; if (PHONE()) $("#home").hidden = true; backBtn();
   $("#excard").innerHTML = `<div class="exh">${c.mar ? "" : c.reg ? `<span class="mini">${sil(k, RZ_COL[c.c])}</span>` : tr ? terrIco(k) : `<img src="${FLAG(k)}" alt="Bandiera">`}<div><b>${esc(c.n)}</b>${contPill(k)}</div><button class="x" onclick="exClose()" aria-label="Chiudi">${ico("chiudi")}</button></div>
-    <dl class="facts">${tr ? `${tr[1] ? `<div><dt>${k === "CK" || k === "NU" ? "Legato a" : "Di chi è"}</dt><dd>${esc(tr[1])}</dd></div>` : ""}${tr[2] ? `<div><dt>Capoluogo</dt><dd>${esc(tr[2])}</dd></div>` : ""}<div><dt>Cos'è</dt><dd><small>${esc(tr[3])}</small></dd></div>` : ""}${!c.mar && CAP[k] ? `<div><dt>${c.reg ? "Capoluogo" : "Capitale"}</dt><dd>${esc(CAP[k])}${CAP_NOTE[k] ? `<small>${esc(CAP_NOTE[k])}</small>` : ""}</dd></div>` : ""}${c.mar && c.p && c.p.filter(x => C[x]).length ? `<div class="bagna"><dt>${c.ln ? "Attraversa" : "Bagna"}</dt><dd><button class="chip" aria-expanded="false" onclick="const o=this.getAttribute('aria-expanded')!=='true';this.setAttribute('aria-expanded',o);this.nextElementSibling.hidden=!o;this.firstChild.textContent=o?'Nascondi':'Mostra '+this.dataset.n+(this.dataset.n==1?' nazione':' nazioni')" data-n="${c.p.filter(x => C[x]).length}">Mostra ${c.p.filter(x => C[x]).length} ${c.p.filter(x => C[x]).length === 1 ? "nazione" : "nazioni"}</button><span class="blist" hidden>${c.p.filter(x => C[x]).map(x => esc(C[x].n)).sort((a, b) => a.localeCompare(b, "it")).join(", ")}</span></dd></div>` : ""}${c.nt ? `<div><dt>Nota</dt><dd><small>${esc(c.nt)}</small></dd></div>` : ""}</dl>
+    <dl class="facts">${tr ? `${tr[1] ? `<div><dt>${k === "CK" || k === "NU" ? "Legato a" : "Di chi è"}</dt><dd>${esc(tr[1])}</dd></div>` : ""}${tr[2] ? `<div><dt>Capoluogo</dt><dd>${esc(tr[2])}</dd></div>` : ""}<div><dt>Cos'è</dt><dd><small>${esc(tr[3])}</small></dd></div>` : ""}${!c.mar && CAP[k] ? `<div><dt>${c.reg ? "Capoluogo" : "Capitale"}</dt><dd>${esc(CAP[k])}${CAP_NOTE[k] ? `<small>${esc(CAP_NOTE[k])}</small>` : ""}</dd></div>` : ""}${bagnaHtml(c)}${c.nt ? `<div><dt>Nota</dt><dd><small>${esc(c.nt)}</small></dd></div>` : ""}</dl>
     ${tr ? "" : `<div class="row" style="margin-top:15px"><button class="btn grow" onclick="setRip('${k}',${x.r || ripCap(k) ? 0 : 1});exPick('${k}')">${x.r || ripCap(k) ? "Togli dal ripasso" : "Aggiungi al ripasso"}</button></div>`}`;
-  setLabels([{ k, cls: tr ? tr[0] : "sel", sub: contTxt(k) }]); if (zoom) requestAnimationFrame(() => goTo(focusView(k)));
+  setLabels([]); /* niente cartellino: nome e tipo sono già nella scheda */ if (zoom) requestAnimationFrame(() => goTo(focusView(k)));
   else if (PHONE()){ const [sx, sy] = screenOfK(k), R = rect(); if (sy > R.b - 30 || sy < R.t) goTo({ ...V, ...(([lon, lat]) => ({ lon, lat }))(llOf(k)), cx: mid(R)[0], cy: mid(R)[1] }); }
 }
 

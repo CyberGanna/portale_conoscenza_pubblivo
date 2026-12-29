@@ -21,7 +21,7 @@ def pezzo(n):
     p = Point(*map(float, n[1:].split(","))); return min(SENZA, key=lambda g: g.distance(p))
 # nome | tipo | pezzi di Natural Earth separati da ";" ("@lon,lat" = pezzo senza nome) | altri nomi | mare che lo contiene | nota
 MARI = [l.split("|") for l in """
-Golfo di Aqaba|Golfo|Gulf of Aqaba|akaba,eilat,golfo di eilat|m-mar-rosso|Sulle sue rive si incontrano Egitto, Israele, Giordania e Arabia Saudita
+Golfo di Aqaba|Golfo|Gulf of Aqaba|akaba,eilat,golfo di eilat|m-mar-rosso|È il ramo orientale in cima al Mar Rosso, famoso per la barriera corallina
 Passaggio a Nord-Ovest|Stretto|The North Western Passages;Liddon Gulf;Prince ALbert Sound;Hadley Bay;Minto Inlet;Wynniatt Bay;Bathurst Inlet;Richard Collinson Inlet;Sherman Basin;Goldsmith Channel;Eclipse Sound;@-106.84,68.3;@-118.18,71.59|passaggio a nord ovest,northwest passage||La rotta tra le isole del Canada che unisce Atlantico e Pacifico
 Golfo di Šelichov|Golfo|Shelikhova Gulf|shelikhov,selichov|m-mare-di-ochotsk
 Stretto di Makassar|Stretto|Makassar Strait|makasar
