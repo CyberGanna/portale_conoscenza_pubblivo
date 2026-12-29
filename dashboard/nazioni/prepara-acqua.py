@@ -1,4 +1,5 @@
 # Prepara i dati della sezione Acqua: oceani, mari, golfi, stretti, fiumi principali e canali,
+# (poi crea-laghi.py aggiunge i laghi, rifà i fiumi interi e corregge)
 # con l'elenco delle nazioni che toccano / attraversano. Esce acqua-src.geojson (poi crea-acqua.mjs lo proietta).
 import json, re, unicodedata, sys
 from shapely.geometry import shape, box
@@ -107,7 +108,7 @@ R = [  # nome, nomi nei dati, area, altri nomi accettati
  ("Brahmaputra", ["Brahmaputra", "Yarlung", "Dihang", "Maquan"], AS, []), ("Eufrate", ["Euphrates", "Firat", "Al Furat"], AS, ["euphrates"]),
  ("Tigri", ["Tigris", "Dicle"], AS, ["tigris"]), ("Ob", ["Ob"], AS, []), ("Irtyš", ["Irtysh", "Ertis", "Ertix"], AS, ["irtysh", "irtys", "irtish"]),
  ("Enisej", ["Yenisey", "Verkhniy Yenisey", "Malyy Yenisey"], AS, ["yenisei", "jenisej", "yenisey"]), ("Lena", ["Lena"], AS, []),
- ("Amur", ["Amur", "Heilong Jiang", "Argun’"], AS, []), ("Irrawaddy", ["Ayeyarwady", "Irrawaddy Delta", "Nmai"], AS, ["ayeyarwady", "irawadi"]),
+ ("Amur", ["Amur", "Heilong Jiang"], AS, []), ("Irrawaddy", ["Ayeyarwady", "Irrawaddy Delta", "Nmai"], AS, ["ayeyarwady", "irawadi"]),
  ("Salween", ["Salween", "Nu"], AS, ["saluen"]), ("Kolyma", ["Kolyma"], AS, []), ("Angara", ["Angara"], AS, []),
  ("Amu Darya", ["Amu  Darya", "Panj"], AS, ["amudarya", "amu daria"]), ("Syr Darya", ["Syr  Darya", "Naryn"], AS, ["syrdarya", "syr daria"]),
  ("Fiume delle Perle", ["Xi", "Xun", "Hongshui"], (100, 20, 116, 27), ["xi", "xi jiang", "perle"]), ("Giordano", ["Jordan"], AS, ["jordan"]),
@@ -120,9 +121,9 @@ R = [  # nome, nomi nei dati, area, altri nomi accettati
  ("Senegal", ["Sénégal", "Bafing"], AF, []), ("Volta", ["Volta", "Mouhoun"], AF, []), ("Okavango", ["Okavango", "Cubango"], AF, []),
  ("Ubangi", ["Ubangi", "Uele"], AF, []), ("Benue", ["Benue", "Bénoué"], AF, []), ("Kasai", ["Kasai"], AF, []), ("Gambia", ["Gambia"], AF, []),
  ("Giuba", ["Jubba"], AF, ["jubba", "juba"]), ("Rufiji", ["Rufiji"], AF, []), ("Ruvuma", ["Ruvuma"], AF, ["rovuma"]), ("Cuanza", ["Cuanza"], AF, ["kwanza"]),
- ("Mississippi", ["Mississippi"], NA, []), ("Missouri", ["Missouri", "Madison"], NA, []), ("Ohio", ["Ohio", "Allegheny"], NA, []),
- ("San Lorenzo", ["St. Lawrence"], NA, ["saint lawrence", "st lawrence", "saint laurent"]), ("Mackenzie", ["Mackenzie", "Slave"], (-140, 55, -100, 72), []),
- ("Yukon", ["Yukon", "Teslin"], NA, []), ("Columbia", ["Columbia"], NA, []), ("Colorado", ["Colorado"], (-120, 28, -100, 45), []),
+ ("Mississippi", ["Mississippi"], NA, []), ("Missouri", ["Missouri"], NA, []), ("Ohio", ["Ohio"], NA, []),
+ ("San Lorenzo", ["St. Lawrence"], NA, ["saint lawrence", "st lawrence", "saint laurent"]), ("Mackenzie", ["Mackenzie"], (-140, 55, -100, 72), []),
+ ("Yukon", ["Yukon"], NA, []), ("Columbia", ["Columbia"], NA, []), ("Colorado", ["Colorado"], (-120, 28, -100, 45), []),
  ("Rio Grande", ["Rio Grande"], NA, ["rio bravo"]), ("Nelson", ["Nelson"], NA, []),
  ("Saskatchewan", ["Saskatchewan", "North Saskatchewan", "South Saskatchewan"], NA, []), ("Fraser", ["Fraser"], (-130, 48, -115, 56), []),
  ("Hudson", ["Hudson"], (-80, 40, -70, 45), []), ("Arkansas", ["Arkansas"], NA, []), ("Tennessee", ["Tennessee"], NA, []),

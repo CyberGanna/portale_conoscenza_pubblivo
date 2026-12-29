@@ -177,7 +177,7 @@ void main(){ if(vF<0.) discard; float a=vC.a*clamp((vW-abs(vD))*uDpr+.5,0.,1.)*m
   }
 
   /* ---------- colori (tavolozza: una riga per i riempimenti, una per i bordi, una per gli spessori), con passaggio morbido ---------- */
-  let cur = null, want = null, NP = 512, fadeT = 0;
+  let cur = null, want = null, NP = 1024, fadeT = 0;
   function style(k, fill, line, w, now){ const i = IDX[k]; if (i == null) return; const put = (a, off, c) => { a[off] = c[0]; a[off + 1] = c[1]; a[off + 2] = c[2]; a[off + 3] = c[3]; };
     put(want, i * 4, fill); put(want, (NP + i) * 4, line); put(want, (2 * NP + i) * 4, [w * 31.875, 0, 0, 255]); if (now) for (const o of [i, NP + i, 2 * NP + i]) for (let j = 0; j < 4; j++) cur[o * 4 + j] = want[o * 4 + j];
     fadeT = 1; ask(); }
