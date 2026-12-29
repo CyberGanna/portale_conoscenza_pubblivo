@@ -214,11 +214,11 @@ void main(){ if(vF<0.) discard; float a=vC.a*clamp((vW-abs(vD))*uDpr+.5,0.,1.)*m
     gl.viewport(0, 0, cv.width, cv.height); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.disable(gl.DEPTH_TEST); gl.clearStencil(0); gl.clear(gl.STENCIL_BUFFER_BIT);
     let u = use(P.g); gl.uniform1f(u.uSat, satK); gl.uniform1f(u.uK, V.k); gl.uniform1f(u.uGrat, satK > .5 ? .045 : .035); gl.bindVertexArray(B.q); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    u = use(P.f); for (const g of ["terra", "acqua"]) if (show[g] && B[g] && B[g].fill){ /* ogni punto della terraferma si colora una volta sola: i triangoli sottili possono accavallarsi */
-      if (g === "terra"){ gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.NOTEQUAL, 2, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE); }
+    u = use(P.f); for (const g of ["terra", "regioni", "acqua"]) if (show[g] && B[g] && B[g].fill){ /* ogni punto della terraferma si colora una volta sola: i triangoli sottili possono accavallarsi */
+      if (g !== "acqua"){ gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.NOTEQUAL, g === "terra" ? 2 : 3, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE); }
       gl.bindVertexArray(B[g].fill); gl.drawArrays(gl.TRIANGLES, 0, B[g].nf); gl.disable(gl.STENCIL_TEST); }
     u = use(P.l); gl.uniform4f(u.uCol, 0, 0, 0, 0);
-    for (const g of ["acqua", "terra", "fiumi"]) if (show[g] && B[g]){ gl.bindVertexArray(B[g].line); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, B[g].nl); }
+    for (const g of ["acqua", "terra", "regioni", "fiumi"]) if (show[g] && B[g]){ gl.bindVertexArray(B[g].line); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, B[g].nl); }
     /* contorno luminoso di quella chiesta, scelta o giusta */
     if (opt.pulse){ const a = live ? .5 + .5 * Math.cos((now - opt.pulse.t) / 330) : .5; gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.NOTEQUAL, 1, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
       for (const [w, al] of [[2.6, .95], [6, .2 + .22 * a], [11 + a * 3, .08 + .12 * a]]) for (const k of opt.pulse.keys) range(k, u, [...opt.pulse.col, al], w * (opt.pulse.thin ? .85 : 1)); gl.disable(gl.STENCIL_TEST); }
