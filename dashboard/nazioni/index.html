@@ -474,7 +474,8 @@ function stile(k){
   const c = C[k], x = CLS[k] || {}, sat = S.opt.sat !== 0, mari = MARI(), hv = HOV === k && !x.lit; let f = hex("#ffffff", 0), l = hex("#ffffff", .42), w = .8;
   if (c.mar){ if (c.ln){ f[3] = 0; if (!mari){ l = hex(sat ? "#8ccaff" : "#4a8ae8", S.opt.noRiv ? 0 : sat ? .72 : .5); w = .85; } else { l = x.off ? hex("#5fb0ff", .16) : x.known ? hex("#2fe0a2") : x.rip ? hex("#ff5d82") : hex(x.hi || hv ? "#a9d4ff" : "#5fb0ff", .95); w = x.off ? .9 : x.hi || hv ? 2.4 : 1.6; } if (x.lit){ l = hex(LIT[x.lit]); w = 4; } }
     else { l = hex("#a0c8ff", x.off ? .1 : .3); f = x.off ? hex("#02060e", .5) : x.known ? hex("#10b981", .4) : x.rip ? hex("#e11d48", .42) : x.hi ? hex("#3b86f6", c.lg ? .5 : .24) : c.lg ? hex("#4a9dff", .32) : hex("#ffffff", 0); if (hv) f = hex("#ffffff", .15); if (x.lit) f = hex(LIT[x.lit], .58); } }
-  else if (TERR[k] && TERR[k][0] === "polo" && !x.lit){ l[3] = 0; if (hv) f = hex(TT.polo[1], .25); if (x.cont) f = hex(TT.polo[1], .4); }
+  else if (TERR[k] && TERR[k][0] === "polo" && !x.lit){ l[3] = 0; /* senza foto il ghiaccio va disegnato; nell'acqua l'Artide coprirebbe il mare */
+    if (!sat && !(mari && k === "ARTIDE")) f = hex(REG() ? "#0c1220" : mari ? "#1a2334" : x.off ? "#141d30" : k === "AQ" ? "#3b4f72" : "#2b3d5c"); if (hv) f = hex(TT.polo[1], .25); if (x.cont) f = hex(TT.polo[1], .4); }
   else if (REG() && !c.reg && !x.lit){ f = c.k === "IT" ? hex("#ffffff", 0) : sat ? hex("#000000", .5) : hex("#0c1220"); l = hex("#ffffff", c.k === "IT" ? 0 : .13); }
   else if (mari){ f = x.nz ? hex("#ffffff", .16) : sat ? hex("#000000", .24) : hex("#1a2334"); l = hex("#ffffff", x.nz ? .8 : .2); }
   else { if (!sat) f = hex(x.off ? "#0c1220" : c.q ? "#22304a" : "#1a2334"); else if (x.off) f = hex("#02060e", .62); if (!sat) l = hex("#7f9cc9", x.off ? .15 : .5); else if (x.off) l[3] = 40;
