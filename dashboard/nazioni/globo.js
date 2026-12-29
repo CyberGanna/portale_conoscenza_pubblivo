@@ -147,7 +147,7 @@ void main(){ if(vF<0.) discard; float a=vC.a*clamp((vW-abs(vD))*uDpr+.5,0.,1.)*m
   function add(k, kind, rings){ IDX[k] = ENT.length; ENT.push({ k, kind, rings, i: ENT.length }); }
   const area = r => { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] - r[i][0]) * (r[j][1] + r[i][1]); return a / 2; };
   function inside(r, x, y){ let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++){ const a = r[i], b = r[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
-  const edge = (a, b) => (Math.abs(a[0]) > 179.5 && Math.abs(b[0]) > 179.5) || (a[1] < -89.3 && b[1] < -89.3); /* taglio della carta, non un confine vero */
+  const edge = (a, b) => (Math.abs(a[0]) > 179.5 && Math.abs(b[0]) > 179.5) || (Math.abs(a[1]) > 89.3 && Math.abs(b[1]) > 89.3); /* taglio della carta, non un confine vero */
   function tris(e, pos, id){
     const R = e.rings.filter(r => r.length > 3).map(r => ({ r, a: area(r) })); if (!R.length) return;
     const sg = Math.sign(R.reduce((m, x) => Math.abs(x.a) > Math.abs(m.a) ? x : m).a), outs = R.filter(x => Math.sign(x.a) === sg), holes = R.filter(x => Math.sign(x.a) !== sg && x.a);
