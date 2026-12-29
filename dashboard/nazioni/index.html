@@ -382,13 +382,21 @@ document.addEventListener("gesturestart", e => e.preventDefault()); addEventList
 /* cosa c'è sotto il dito */
 function boxOf(e){ return e.bx || (e.bx = e.rings.map(r => { let a = 999, b = 999, c = -999, d = -999; for (const p of r){ a = Math.min(a, p[0]); b = Math.min(b, p[1]); c = Math.max(c, p[0]); d = Math.max(d, p[1]); } return [a, b, c, d]; })); }
 function isIn(k, lon, lat){ const e = GL3.ENT[GL3.IDX[k]], bx = boxOf(e); let c = false; e.rings.forEach((r, i) => { const b = bx[i]; if (lon >= b[0] && lon <= b[2] && lat >= b[1] && lat <= b[3] && GL3.inside(r, lon, lat)) c = !c; }); return c; }
+/* distanza in pixel da un lago: dalla riva o, se si vede il cerchietto, dal suo centro */
+function lakeDist(k, x, y, p, tol){
+  const e = GL3.ENT[GL3.IDX[k]], deg = tol / V.k * 57.3, mx = deg / Math.max(.2, Math.cos(p[1] / 57.3)); let bd = 1e9;
+  if (C[k].a < 3 && mkVis(k)){ const [sx, sy] = screenOfK(k); bd = Math.hypot(sx - x, sy - y); }
+  boxOf(e).forEach((b, i) => { if (p[0] < b[0] - mx || p[0] > b[2] + mx || p[1] < b[1] - deg || p[1] > b[3] + deg) return; const r = e.rings[i];
+    for (let j = 1, a = GL3.project(...r[0]); j < r.length; j++){ const q = GL3.project(...r[j]), dx = q[0] - a[0], dy = q[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); bd = Math.min(bd, Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y)); a = q; } });
+  return bd; }
 function hitAt(x, y){
   GL3.sync(); const p = GL3.unproject(x, y); if (!p) return null; const hits = [], tol = COARSE ? 15 : 9;
   if (MARI()){ const deg = tol / V.k * 57.3, rv = [];
     for (const c of MS) if (c.ln && !CLS[c.k].off){ const e = GL3.ENT[GL3.IDX[c.k]], bx = boxOf(e); let bd = tol; e.rings.forEach((r, i) => { const b = bx[i], mx = deg / Math.max(.2, Math.cos(p[1] / 57.3)); if (p[0] < b[0] - mx || p[0] > b[2] + mx || p[1] < b[1] - deg || p[1] > b[3] + deg) return;
         for (let j = 1, a = GL3.project(...r[0]); j < r.length; j++){ const q = GL3.project(...r[j]), dx = q[0] - a[0], dy = q[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); bd = Math.min(bd, Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y)); a = q; } }); if (bd < tol) rv.push([c.k, bd]); }
-    const sup = MS.filter(c => !c.ln && !CLS[c.k].off && isIn(c.k, ...p)).sort((a, b) => a.a - b.a), lago = c => !!c.lg; /* dentro un lago vince il lago, anche se ci passa un fiume */
-    hits.push(...sup.filter(lago).map(c => c.k), ...rv.sort((a, b) => a[1] - b[1]).map(a => a[0]), ...sup.filter(c => !lago(c)).map(c => c.k)); }
+    const sup = MS.filter(c => !c.ln && !CLS[c.k].off && isIn(c.k, ...p)).sort((a, b) => a.a - b.a), lago = c => !!c.lg; /* dentro un lago, o più vicino al lago che al fiume, vince il lago */
+    const rd = Math.min(tol, ...rv.map(a => a[1])), vic = MS.filter(c => c.lg && !CLS[c.k].off && !sup.includes(c)).map(c => [c.k, lakeDist(c.k, x, y, p, tol)]).filter(a => a[1] <= rd && a[1] < tol).sort((a, b) => a[1] - b[1]).map(a => a[0]);
+    hits.push(...sup.filter(lago).map(c => c.k), ...vic, ...rv.sort((a, b) => a[1] - b[1]).map(a => a[0]), ...sup.filter(c => !lago(c)).map(c => c.k)); }
   else { if (REG()) for (const c of RS) if (isIn(c.k, ...p)) hits.push(c.k); for (const c of M.c) if ((!REG() || c.k !== "IT") && isIn(c.k, ...p)) hits.push(c.k); }
   if (G && G.cur && hits.some(k => k === G.cur || subs(G.cur).includes(k))) return G.cur;
   /* gli stati piccoli hanno un cerchietto: se tocchi quello vince lui, anche dentro un altro stato (Vaticano, Monaco) */
@@ -807,8 +815,8 @@ function cbEnd(){
 let EX = null;
 function explore(k){ G = null; TAB = "esplora"; if (!EX || $("#home").hidden && !PHONE() || !$("#end").hidden){ EX = { k:null }; home(); } sheetUp(false); if (k) exPick(k, true); }
 function clearPick(){ EX.k = null; CAPDOT = null; $("#excard").hidden = true; document.body.className = SHEET() ? "home up" : "home"; setLabels([]); paint(); markIt(); }
-/* chiudi la scheda: resti dove sei, con o senza menu */
-function exClose(){ if (!EX) return; clearPick(); backBtn(); goTo(exView()); }
+/* chiudi la scheda: resti dove sei, con lo stesso zoom, con o senza menu */
+function exClose(){ if (!EX) return; clearPick(); backBtn(); }
 function markIt(){ document.querySelectorAll(".it.on").forEach(b => b.classList.remove("on")); const b = EX && EX.k && document.querySelector(`.it[data-k="${EX.k}"]`); if (b) b.classList.add("on"); }
 function exPick(k, zoom){
   if (!k || !C[k] || REG() && !C[k].reg){ if (EX.k) exClose(); return; }

@@ -293,6 +293,25 @@ for n, srcs, bb, al in ns["R"]:
     if al: o["al"] = al
     print(n, round(lung), "km", len(g), "pezzi")
 
+# ---------- i fiumi si interrompono dove c'è un lago, così il lago si può toccare ----------
+def leggiD(d):
+    g = Polygon()
+    for q in d.split("M")[1:]:
+        q = [tuple(map(float, a.split(","))) for a in q.rstrip("Z").split("L")]
+        if len(q) > 2: g = g.symmetric_difference(Polygon(q).buffer(0))
+    return g
+laghi = unary_union([Polygon(q.exterior) for x in W.values() if x.get("lg") for q in polys(leggiD(x["d"]).buffer(.12))])
+for x in W.values():
+    if not x.get("ln") or x["t"] != "Fiume": continue
+    l = unary_union([LineString([tuple(map(float, a.split(","))) for a in q.split("L")]) for q in x["d"].split("M")[1:] if "L" in q])
+    if not l.intersects(laghi): continue
+    r = l.difference(laghi); r = linemerge(r) if hasattr(r, "geoms") else r
+    r = [q for q in (r.geoms if hasattr(r, "geoms") else [r]) if q.length > .5 or q.distance(laghi) > .01]  # via i moncherini tra un ramo e l'altro del lago
+    if not r: print("resta intero", x["n"]); continue
+    m = max(r, key=lambda q: q.length); c = min(r, key=lambda q: q.distance(Point(x["x"], x["y"])))
+    if c.distance(Point(x["x"], x["y"])) > .1: c = m.interpolate(.5, normalized=True); x.update(x=round(c.x, 2), y=round(c.y, 2), ll=inv(c.x, c.y))
+    x["d"] = "".join("M" + "L".join(num(a, 2) + "," + num(b, 2) for a, b in q.coords) for q in r); print("tagliato", x["n"], round(l.length, 1), "->", round(sum(q.length for q in r), 1), len(r), "pezzi")
+
 # ---------- mare di Scotia: in Natural Earth è solo un segnaposto ----------
 sc = [(-65, -55.1), (-61, -54), (-54, -53.6), (-48, -53.4), (-42, -53.6), (-38.2, -54.1), (-36, -54.95), (-31, -55.3), (-27.6, -56.2), (-26.3, -57.7), (-26.6, -59.3), (-30, -60.3), (-37, -60.6), (-45.5, -60.6), (-50, -60.8), (-55, -61.1), (-60, -62.3), (-64, -62.6)]
 pts = [((a[0] + (b[0] - a[0]) * t / 6), (a[1] + (b[1] - a[1]) * t / 6)) for a, b in zip(sc, sc[1:] + sc[:1]) for t in range(6)]
