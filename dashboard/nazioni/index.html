@@ -351,7 +351,7 @@ function goTo(v, ms){
   const g = globeView().k, dip = th > .3 ? Math.max(0, Math.log(Math.min(a.k, v.k) / g)) * Math.min(1, th / 1.1) * .8 : 0, t0 = performance.now(), s = Math.sin(th), dl = ((v.lon - a.lon + 540) % 360) - 180;
   const step = now => { const p = Math.min(1, (now - t0) / ms), e = p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
     if (th < .002 || th > 3){ V.lon = a.lon + dl * e; V.lat = a.lat + (v.lat - a.lat) * e; } else { const f = Math.sin((1 - e) * th) / s, h = Math.sin(e * th) / s, q = toLL([0, 1, 2].map(i => A[i] * f + Bv[i] * h)); V.lon = q[0]; V.lat = q[1]; }
-    V.k = Math.exp(Math.log(a.k) + (Math.log(v.k) - Math.log(a.k)) * e - dip * Math.sin(Math.PI * e)); V.cx = a.cx + (v.cx - a.cx) * e; V.cy = a.cy + (v.cy - a.cy) * e; if (p >= 1) Object.assign(V, v); apply(); if (p < 1) anim = requestAnimationFrame(step); };
+    V.k = Math.exp(Math.log(a.k) + (Math.log(v.k) - Math.log(a.k)) * e - dip * Math.sin(Math.PI * e)); V.cx = a.cx + (v.cx - a.cx) * e; V.cy = a.cy + (v.cy - a.cy) * e; if (p >= 1){ Object.assign(V, v); for (const q in LPOS) delete LPOS[q]; /* arrivati: il cartellino sceglie il posto migliore */ } apply(); if (p < 1) anim = requestAnimationFrame(step); };
   anim = requestAnimationFrame(step);
 }
 function apply(){ V.lat = Math.max(-88, Math.min(88, V.lat)); V.lon = ((V.lon + 540) % 360) - 180; V.k = Math.max(kMin, Math.min(kMax, V.k)); GL3.ask(); }
@@ -435,12 +435,25 @@ function hl(k, cls, child){ if (!k || !CLS[k]) return; if (!child) for (const s 
 /* scritte sopra il globo */
 let CAPDOT = null; const capShow = k => { CAPDOT = k && CAPLL[k] && CAP[k] && !MARI() ? k : null; placeLabels(); };
 function setLabels(l){ LABELS = l; placeLabels(); }
-function placeLabels(){ $("#labels").innerHTML = (CAPDOT && !S.opt.noCap ? `<div class="capdot" data-c="${CAPDOT}"><i></i><span>${esc(CAP[CAPDOT])}</span></div>` : "") + LABELS.map(l => `<div class="lab ${l.cls || ""}" data-k="${l.k}">${esc(l.t || C[l.k].n)}${l.sub ? `<small>${esc(l.sub)}</small>` : ""}</div>`).join(""); moveLabels(); GL3.ask(); }
+function placeLabels(){ $("#labels").innerHTML = (CAPDOT && !S.opt.noCap ? `<div class="capdot" data-c="${CAPDOT}"><i></i><span>${esc(CAP[CAPDOT])}</span></div>` : "") + LABELS.map(l => `<div class="lab ${l.cls || ""}" data-k="${l.k}">${esc(l.t || C[l.k].n)}${l.sub ? `<small>${esc(l.sub)}</small>` : ""}</div>`).join(""); moveLabels(); drawTools(); GL3.ask(); }
 const TOPV = {}; const topPt = k => TOPV[k] || (TOPV[k] = shape(k)); /* il cartellino sta sopra la sagoma, non sopra la capitale */
+/* cartellino di un fiume: sta accanto alla linea, mai sopra. Prova i punti del fiume partendo dal centro e tiene il posto finché va bene */
+const RV = {}, LPOS = {}, rvOf = k => RV[k] || (RV[k] = GL3.ENT[GL3.IDX[k]].rings.map(r => r.map(p => GL3.vec(...p))));
+const segHit = (a, b, x0, y0, x1, y1) => { let t0 = 0, t1 = 1; const dx = b[0] - a[0], dy = b[1] - a[1]; for (const [p, q] of [[-dx, a[0] - x0], [dx, x1 - a[0]], [-dy, a[1] - y0], [dy, y1 - a[1]]]){ if (!p){ if (q < 0) return false; continue; } const t = q / p; if (p < 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t); if (t0 > t1) return false; } return true; };
+function riverSpot(k, x0, y0, w, h, put){
+  const lines = LABELS.filter(l => C[l.k].ln).flatMap(l => rvOf(l.k).map(r => r.map(v => GL3.proj3(v)).map((q, i) => [q[0], q[1], q[2], r[i], l.k])));
+  const ui = ["home", "qbar", "ans", "excard", "tools", "back"].map(i => $("#" + i)).filter(e => e && !e.hidden).map(e => e.getBoundingClientRect()).filter(b => b.width);
+  const bad = (x, y) => { if (x < 8 || y < 8 || x + w > innerWidth - 8 || y + h > innerHeight - 8) return 1e4; if (ui.some(b => x < b.right + 4 && x + w > b.left - 4 && y < b.bottom + 4 && y + h > b.top - 4)) return 5e3; if (put.some(q => x < q[2] + 6 && x + w > q[0] - 6 && y < q[3] + 6 && y + h > q[1] - 6)) return 2e3;
+    let n = 0; for (const r of lines) for (let i = 1; i < r.length; i++) if (r[i][2] > 0 && r[i - 1][2] > 0 && segHit(r[i - 1], r[i], x - 9, y - 9, x + w + 9, y + h + 9)) n++; return n; };
+  const old = LPOS[k]; if (old){ const q = GL3.proj3(old.v), x = q[0] + old.dx - w / 2, y = q[1] + old.dy - h / 2; if (q[2] > 0 && !bad(x, y)) return [x, y]; }
+  const an = []; for (const p of lines.flat().filter(p => p[4] === k && p[2] > 0).sort((a, b) => Math.hypot(a[0] - x0, a[1] - y0) - Math.hypot(b[0] - x0, b[1] - y0))) if (an.length < 26 && !an.some(a => Math.hypot(a[0] - p[0], a[1] - p[1]) < 26)) an.push(p);
+  let best = null; for (const g of [16, 34, 64]) for (const p of an) for (const [sx, sy] of [[0, -1], [0, 1], [1, 0], [-1, 0], [1, -1], [-1, -1], [1, 1], [-1, 1]]){ const dx = sx * (w / 2 + (sy ? 4 : g)), dy = sy * (h / 2 + g), x = p[0] + dx - w / 2, y = p[1] + dy - h / 2, n = bad(x, y); if (!best || n < best.n) best = { n, x, y, dx, dy, v:p[3] }; if (!n){ LPOS[k] = best; return [x, y]; } }
+  if (best && best.n < 2e3){ LPOS[k] = best; return [best.x, best.y]; } return null; }
 function moveLabels(){ const R = { l: 8, r: innerWidth - 8 }, qb = $("#qbar"), tmin = qb && !qb.hidden ? qb.getBoundingClientRect().bottom + 8 : 8, put = [];
   for (const el of $("#labels").children){ if (el.dataset.c){ const [x, y] = scrOf(...CAPLL[el.dataset.c]); el.style.transform = `translate(${x}px,${y}px)`; continue; }
     const k = el.dataset.k, [x, y0] = screenOfK(k); if (x < -999){ el.style.transform = "translate(-9999px,0)"; continue; } let top = y0; if (!C[k].ln) for (const p of topPt(k)){ const q = GL3.proj3(p); if (q[2] > 0 && Math.abs(q[0] - x) < 70) top = Math.min(top, q[1]); }
-    const w = el.offsetWidth, h = el.offsetHeight; const lx = Math.max(R.l, Math.min(R.r - w, x - w / 2)); let ly = Math.max(tmin, Math.min(y0 - 14, top - 10) - h);
+    const w = el.offsetWidth, h = el.offsetHeight; if (C[k].ln){ const s = riverSpot(k, x, y0, w, h, put); if (s){ put.push([s[0], s[1], s[0] + w, s[1] + h]); el.style.transform = `translate(${s[0]}px,${s[1]}px)`; continue; } }
+    const lx = Math.max(R.l, Math.min(R.r - w, x - w / 2)); let ly = Math.max(tmin, Math.min(y0 - 14, top - 10) - h);
     if (put.some(q => lx < q[2] && lx + w > q[0] && ly < q[3] + 6 && ly + h > q[1] - 6)) ly = y0 + 18; /* due cartellini vicini: il secondo va sotto */
     put.push([lx, ly, lx + w, ly + h]); el.style.transform = `translate(${lx}px,${ly}px)`; } }
 /* nomi dei fiumi stampati sulla mappa, lungo il fiume: crescono con lo zoom */
@@ -480,9 +493,10 @@ const ico = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}
 let TAB = "gioca", QRY = "", LASTZ = "";
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 let TOOLS = "";
+/* il tasto della capitale c'è solo quando c'è una capitale da mostrare (nazione o regione scelta, risposta data) */
 function drawTools(){
   const b = (k, on, fn, t) => `<button class="${on ? "" : "off"}" onclick="${fn}" aria-label="${t}" aria-pressed="${!!on}" title="${t}">${ico(k)}</button>`, m = MARI();
-  const h = `<div class="grp glass">${b("sat", S.opt.sat !== 0, "tog('sat')", "Foto satellitare")}${m ? "" : b("fiumi", !S.opt.noRiv, "tog('noRiv')", "Fiumi") + b("cap", !S.opt.noCap, "tog('noCap')", REG() ? "Pallino del capoluogo" : "Pallino della capitale")}${EX && !m && !REG() ? b("cont", S.opt.cont, "tog('cont')", "Colori dei continenti") : ""}</div>
+  const h = `<div class="grp glass">${b("sat", S.opt.sat !== 0, "tog('sat')", "Foto satellitare")}${m ? "" : b("fiumi", !S.opt.noRiv, "tog('noRiv')", "Fiumi")}${EX && !m && !REG() ? b("cont", S.opt.cont, "tog('cont')", "Colori dei continenti") : ""}${CAPDOT ? b("cap", !S.opt.noCap, "tog('noCap')", REG() ? "Pallino del capoluogo" : "Pallino della capitale") : ""}</div>
     <div class="grp glass"><button class="z" onclick="zoomBy(1.7)" aria-label="Ingrandisci" title="Ingrandisci">${ico("piu")}</button><button class="z" onclick="zoomBy(1/1.7)" aria-label="Rimpicciolisci" title="Rimpicciolisci">${ico("meno")}</button><button onclick="reframe()" aria-label="Inquadra" title="Inquadra">${ico("inq")}</button></div>`;
   if (h !== TOOLS) $("#tools").innerHTML = TOOLS = h; /* se non cambia niente non lo riscrivo: un tasto sostituito mentre lo premi perderebbe il clic */
 }
@@ -542,7 +556,7 @@ function vProgressi(mari, z, rip){
 function vMappa(mari){
   const sw = (k, on, t, d) => `<div class="set"><span>${t}<small>${d}</small></span><button class="sw ${on ? "on" : ""}" role="switch" aria-checked="${!!on}" aria-label="${t}" onclick="tog('${k}')"></button></div>`;
   return `<section><h2>Aspetto</h2>${sw("sat", S.opt.sat !== 0, "Foto satellitare", "Spenta: carta scura con le nazioni a tinta unita")}${sw("giro", S.opt.giro !== 0, "Rotazione", "La Terra gira piano quando sei nel menu")}</section>
-    ${mari ? "" : `<section><h2>Cosa si vede</h2>${sw("noRiv", !S.opt.noRiv, "Fiumi", "Linee e nomi, che crescono con lo zoom")}${sw("noCap", !S.opt.noCap, "Pallino della capitale", "Nel punto esatto, dopo la risposta e in Esplora")}</section>`}
+    ${mari ? "" : `<section><h2>Cosa si vede</h2>${sw("noRiv", !S.opt.noRiv, "Fiumi", "Linee e nomi, che crescono con lo zoom")}</section>`}
     <section><h2>Colori sul globo</h2><div class="leg" style="margin:0"><span><i style="background:#10b981"></i>La conosci</span><span><i style="background:#f0355c"></i>Da ripassare</span><span><i style="background:#ec4899"></i>Scelta in Esplora</span><span><i style="background:#fbbf24"></i>Quella chiesta</span></div></section>`; }
 /* pannello allargato: copre il globo, quindi anche i suoi tasti spariscono */
 const sheetUp = on => { $("#home").classList.toggle("up", on); document.body.classList.toggle("up", on); };
